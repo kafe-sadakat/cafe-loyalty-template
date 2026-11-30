@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 from urllib.parse import urlparse
 from fastapi import APIRouter, Request
@@ -462,3 +463,48 @@ def handle_webmanifest(request: Request):
         "icons": icons,
     }
     return Response(content=json.dumps(manifest, ensure_ascii=False), media_type="application/manifest+json")
+
+
+@router.get("/.well-known/assetlinks.json")
+def handle_assetlinks():
+    """Android App Links doğrulaması (isteğe bağlı ortam değişkenleri tanımlıysa sunulur)."""
+    pkg = (os.getenv("ANDROID_APP_PACKAGE") or "").strip()
+    fps = [x.strip() for x in (os.getenv("ANDROID_CERT_SHA256") or "").split(",") if x.strip()]
+    if not pkg or not fps:
+        return Response(status_code=404)
+    payload = [
+        {
+            "relation": ["delegate_permission/common.handle_all_urls"],
+            "target": {
+                "namespace": "android_app",
+                "package_name": pkg,
+                "sha256_cert_fingerprints": fps,
+            },
+        }
+    ]
+    return Response(content=json.dumps(payload), media_type="application/json")
+
+
+@router.get("/.well-known/apple-app-site-association")
+def handle_apple_app_site_association():
+    """iOS Universal Links doğrulaması (isteğe bağlı IOS_APP_ID tanımlıysa sunulur)."""
+    app_id = (os.getenv("IOS_APP_ID") or "").strip()
+    if not app_id:
+        return Response(status_code=404)
+    payload = {
+        "applinks": {
+            "details": [
+                {
+                    "appIDs": [app_id],
+                    "components": [
+                        {"/": "/d/*"},
+                        {"/": "/m/*"},
+                        {"/": "/n"},
+                        {"/": "/n/*"},
+                        {"/": "/r/*"},
+                    ],
+                }
+            ]
+        }
+    }
+    return Response(content=json.dumps(payload), media_type="application/json")

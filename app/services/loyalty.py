@@ -1732,6 +1732,7 @@ def get_home_data(conn: sqlite3.Connection, device_token: Optional[str]) -> dict
         "status": "success",
         "identified": customer is not None,
         "business_name": settings.get("business_name", DEFAULT_BUSINESS_NAME),
+        "accent_color": settings.get("accent_color", "#1E4D3F"),
         "reward_name": settings.get("reward_name", "1 İkram El Yapımı Kahve"),
         "stamp_target": stamp_target,
         "daily_limit": daily_limit,
