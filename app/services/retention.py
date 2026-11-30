@@ -128,6 +128,12 @@ def run_retention(conn: sqlite3.Connection, now: Optional[datetime] = None) -> d
     if _table_exists(conn, "otp_audit_marks"):
         conn.execute("DELETE FROM otp_audit_marks WHERE created_at < ?", (cutoff(OTP_SEND_DAYS),))
 
+    if _table_exists(conn, "student_verifications"):
+        from app.services.student_verification import PENDING_DOC_DAYS, purge_stale
+        expired_docs = purge_stale(conn, cutoff(PENDING_DOC_DAYS))
+        if expired_docs:
+            result["student_docs_expired"] = expired_docs
+
     if any(result.values()):
         log_audit(conn, "system:retention", "retention_run",
                   "Saklama/imha: " + ", ".join(f"{k}={v}" for k, v in result.items()))

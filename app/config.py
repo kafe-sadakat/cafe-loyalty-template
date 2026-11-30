@@ -48,6 +48,10 @@ def get_staff_password() -> str:
 # Yüklenen görsellerin (ürün/kampanya/logo) saklandığı klasör. Docker'da bir volume olarak bağlanır.
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", str(BASE_DIR / "app" / "static" / "uploads"))).resolve()
 
+# Öğrenci belgeleri (kişisel veri): herkese açık static/ DIŞINDA, yalnızca müdür ucunun okuyabildiği özel klasör.
+# İncelendikten sonra silinir (app/services/student_verification.py). Docker'da data volume'u içinde kalır.
+STUDENT_DOC_DIR = Path(os.getenv("STUDENT_DOC_DIR", str(DATA_DIR / "private" / "student_docs"))).resolve()
+
 # Varsayılan marka ve sadakat programı ayarları (.env üzerinden özelleştirilebilir; yönetim panelinden değiştirilir)
 DEFAULT_BUSINESS_NAME = os.getenv("BUSINESS_NAME", "Kahve Dükkanım").strip() or "Kahve Dükkanım"
 DEFAULT_ACCENT_COLOR = os.getenv("ACCENT_COLOR", "#1E4D3F").strip() or "#1E4D3F"

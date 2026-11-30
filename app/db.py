@@ -1251,6 +1251,23 @@ def init_db(db_path: Any = None) -> None:
                 created_at TEXT NOT NULL
             );
         """)
+        # Öğrenci hesabı doğrulaması: belge özel klasörde (STUDENT_DOC_DIR); incelendikten sonra file_name NULL olur
+        # ve dosya silinir. Müşteri başına tek kayıt (yeniden gönderim aynı satırı günceller).
+        cursor.executescript("""
+            CREATE TABLE IF NOT EXISTS student_verifications (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                customer_id INTEGER NOT NULL UNIQUE REFERENCES customers(id) ON DELETE CASCADE,
+                status TEXT NOT NULL DEFAULT 'pending',
+                file_name TEXT NULL,
+                mime TEXT NULL,
+                size_bytes INTEGER NOT NULL DEFAULT 0,
+                submitted_at TEXT NOT NULL,
+                reviewed_at TEXT NULL,
+                reviewed_by TEXT NULL,
+                reject_reason TEXT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_student_verifications_status ON student_verifications (status, submitted_at);
+        """)
         _seed_default_accounts(cursor, now_iso)
         _backfill_bonus_proof(cursor)
 

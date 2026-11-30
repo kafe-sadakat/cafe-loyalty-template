@@ -713,6 +713,20 @@
     <input id="quick-search" class="bb-input" style="font-size:20px;padding:0.85rem 1rem;font-weight:600" type="search" inputmode="search" autocomplete="off" placeholder="5XX XXX XX XX  veya  kullanıcı adı" />
     <div id="quick-results" class="flex flex-col gap-2"></div>
   </div>
+  <!-- Öğrenci hesabı doğrulaması: mobil uygulamada Hesabım › Dosya Seç ile gönderilen belgeler -->
+  <div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm" id="card-student-docs">
+    <div class="flex items-center justify-between pb-space-sm mb-space-sm gap-2 flex-wrap">
+      <div class="flex items-center gap-space-sm">
+        <h3 class="font-headline-sm text-headline-sm text-on-surface">🎓 Öğrenci Belgeleri</h3>
+        <span id="student-doc-badge" class="px-2 py-0.5 rounded-full bg-surface-container font-label-sm text-label-sm text-secondary">—</span>
+      </div>
+      <button type="button" onclick="loadStudentDocs()" title="Listeyi yenile" class="p-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface-variant">
+        <span class="material-symbols-outlined text-[16px]">sync</span>
+      </button>
+    </div>
+    <p class="text-xs text-outline mb-space-sm">Belge yalnızca bu panelden indirilebilir ve onay/ret kararından sonra sunucudan silinir (KVKK). 30 gün içinde incelenmeyen belge otomatik silinir.</p>
+    <div id="student-doc-rows" class="flex flex-col"></div>
+  </div>
   <div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm">
     <div class="flex items-center justify-between pb-space-md mb-space-md">
       <div class="flex items-center gap-space-sm">
@@ -1265,7 +1279,7 @@
       else if (tab === "campaigns") rCampaigns();
       else if (tab === "push") rPush();
       else if (tab === "staff") loadStaffData();
-      else if (tab === "customers") loadCustomers();
+      else if (tab === "customers") { loadCustomers(); loadStudentDocs(); }
       else if (tab === "activity") { if (!ACT.loaded) loadActivity(true); }
       else if (tab === "dualqr") rDualQr();
       else if (tab === "settings") rSettings();
@@ -2686,6 +2700,64 @@
       }).join("");
     }
 
+    // ---------- Öğrenci belgeleri (Hesabım › Dosya Seç) ----------
+    async function loadStudentDocs() {
+      const res = await api("api/admin/student-verifications");
+      renderStudentDocs(res.status === "success" ? (res.items || []) : []);
+    }
+
+    function renderStudentDocs(items) {
+      const box = document.getElementById("student-doc-rows");
+      const badge = document.getElementById("student-doc-badge");
+      if (!box || !badge) return;
+      badge.innerText = items.length + " bekleyen";
+      if (!items.length) {
+        box.innerHTML = '<p class="py-3 text-sm text-on-surface-variant">Bekleyen öğrenci belgesi yok.</p>';
+        return;
+      }
+      box.innerHTML = items.map((v) => {
+        const when = String(v.submitted_at || "").substring(0, 16).replace("T", " ");
+        const kind = v.mime === "application/pdf" ? "PDF" : "Görsel";
+        return '<div class="flex items-center justify-between gap-2 flex-wrap py-2.5 border-b border-outline-variant">' +
+          '<div><div class="font-bold text-on-surface">' + esc(v.display_name || "Misafir") + "</div>" +
+          '<div class="text-xs text-outline">' + esc(v.masked_phone || "—") + " · " + esc(when) + " · " + esc(kind) + "</div></div>" +
+          '<div class="flex items-center gap-1.5">' +
+            '<button type="button" onclick="openStudentDoc(' + v.id + ')" class="bb-btn" style="padding:4px 10px;font-size:12px">Belgeyi İndir</button>' +
+            '<button type="button" onclick="reviewStudentDoc(' + v.id + ', &quot;approve&quot;)" class="bb-btn-ok" style="padding:4px 10px;font-size:12px">Onayla</button>' +
+            '<button type="button" onclick="reviewStudentDoc(' + v.id + ', &quot;reject&quot;)" class="bb-btn" style="padding:4px 10px;font-size:12px;color:rgb(var(--c-error))">Reddet</button>' +
+          "</div></div>";
+      }).join("");
+    }
+
+    async function openStudentDoc(id) {
+      const res = await fetch(APP_BASE + "api/admin/student-verifications/" + id + "/document", { credentials: "same-origin" });
+      if (res.status === 401 && window.onUnauthorized) { window.onUnauthorized(); return; }
+      if (!res.ok) { toast("Belge bulunamadı (zaten incelenmiş olabilir).", "error"); loadStudentDocs(); return; }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "ogrenci-belgesi-" + id + (blob.type === "application/pdf" ? ".pdf" : ".jpg");
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+
+    async function reviewStudentDoc(id, action) {
+      let reason = "";
+      if (action === "approve") {
+        if (!(await confirmBox("Öğrenci hesabı onaylansın mı? Belge onaydan sonra sunucudan silinir.", "Onayla"))) return;
+      } else {
+        reason = await promptBox("Ret nedeni (müşteri uygulamada görür):", "Belge okunmuyor");
+        if (reason === null) return;
+      }
+      const res = await api("api/admin/student-verifications/" + id + "/review", { method: "POST", body: { action: action, reason: reason } });
+      if (res.status === "success") toast(res.message || "Kaydedildi", "ok");
+      else toast(res.message || "İşlem başarısız", "error");
+      if (res.items) renderStudentDocs(res.items); else loadStudentDocs();
+    }
+
     async function stampAddCustomer(id) { await customerAction("add", id); }
     async function stampRemoveCustomer(id) { await customerAction("remove", id); }
     async function redeemCustomer(id) { await customerAction("redeem", id); }
@@ -3059,7 +3131,8 @@
       switchTab, load, editProduct, deleteProduct, saveProduct, editCampaign, saveCampaign, toggleCampaign, deleteCampaign,
       sendPushNotification, loadStaffData, createStaff, toggleStaffActive, editStaff, deleteStaff, loadCustomers,
       stampAddCustomer, stampRemoveCustomer, redeemCustomer, setStampsCustomer, renameCustomer, deleteCustomer,
-      downloadReport, previewProductImage, openSegment, reviewFraud
+      downloadReport, previewProductImage, openSegment, reviewFraud,
+      loadStudentDocs, openStudentDoc, reviewStudentDoc
     });
 
     // Form & widget bağlantıları
