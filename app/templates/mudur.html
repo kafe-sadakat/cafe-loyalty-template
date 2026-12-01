@@ -2579,6 +2579,7 @@
           '<button type="button" class="bb-btn" data-act="set" data-id="' + c.id + '">Sayıya Ayarla</button>' +
           '<button type="button" class="bb-btn" data-act="history" data-id="' + c.id + '" title="QR okutmaları, verilen / verilmeyen damgalar, notlar">' + ico("history") + " Geçmiş</button>" +
           (c.otp_enabled ? '<button type="button" class="bb-btn" data-act="otp-reset" data-id="' + c.id + '" title="Müşteri yanınızdayken: SMS doğrulama kilidini ve bugünkü SMS sınırını sıfırlar">🔓 Doğrulama kilidini sıfırla</button>' : "") +
+          (c.pin_enabled ? '<button type="button" class="bb-btn" data-act="pin-reset" data-id="' + c.id + '" title="Müşteri yanınızdayken: PIN&#39;i siler, müşteri 15 dakika içinde telefonundan yeni PIN belirler (docs/PIN.md)">🔑 PIN&#39;i sıfırla</button>' : "") +
         "</div></div>" + bonusProofHtml(c) + campaignBoxHtml(c) + gift + recentStampsHtml(c) + "</div>";
     }
 
@@ -2641,6 +2642,11 @@
         if (!ok) return;
         res = await api("api/admin/customers/" + id + "/otp-reset", { method: "POST" });
         if (res.status === "success") toast("Doğrulama kilidi sıfırlandı 🔓", "ok");
+      } else if (act === "pin-reset") {
+        const ok = await confirmBox("Müşteri yanınızda mı? Kimliğini kontrol edin: mevcut PIN silinecek, müşteri 15 dakika içinde telefonundan numarasını girip yeni PIN belirleyecek.", "PIN'i Sıfırla");
+        if (!ok) return;
+        res = await api("api/admin/customers/" + id + "/pin-reset", { method: "POST" });
+        if (res.status === "success") toast("PIN sıfırlandı 🔑 — müşteri 15 dakika içinde yeni PIN belirlemeli", "ok");
       } else if (act === "set") {
         const max = stampTarget() - 1;
         const v = await promptBox("Karttaki damga sayısı (0 – " + max + "):", "");

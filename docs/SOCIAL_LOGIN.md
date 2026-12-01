@@ -13,6 +13,7 @@ uç `POST /api/auth/social` (`app/routes/api.py`). Testler: `tests/test_social_l
 |---|---|
 | `GOOGLE_CLIENT_IDS` | Google Cloud'daki **Web uygulaması** türü OAuth istemci kimliği (`…apps.googleusercontent.com`). Mobil uygulamanın `GOOGLE_WEB_CLIENT_ID`'si ile aynı değer. Birden fazlaysa virgülle. |
 | `APPLE_CLIENT_IDS` | iOS paket kimliği (ör. `app.puv.mobile`). Web için Services ID eklenebilir. |
+| `SOCIAL_NONCE_REQUIRED` | `1` (varsayılan): belirteç bu sunucunun verdiği tek kullanımlık `nonce`u taşımalı (§4a). `0` yalnız nonce desteklemeyen eski istemci için geçici kaçış yoludur. |
 
 Boş bırakılan sağlayıcı kapalıdır: `GET /api/home-data` yanıtındaki `auth_providers` listesinde yer almaz, uygulama o
 düğmeyi göstermez. Bu değerler gizli değildir (uygulamanın içinde de bulunur) ama kuruluma özeldir; şablonda varsayılan yoktur.
@@ -44,10 +45,14 @@ App ID'de **Sign In with Apple** yeteneği açılır (EAS derlemesi `ios.usesApp
 
 ## 4. API
 
+Önce `POST /api/auth/social/nonce` (gövdesiz) → `{"status": "success", "nonce": "<43 karakter>", "expires_in": 600}`.
+Uygulama bu değeri Google'a verir (Android Credential Manager `setNonce`); Google onu imzalı belirtecin `nonce`
+alanına koyar. Sonra:
+
 `POST /api/auth/social`
 
 ```json
-{ "provider": "google", "id_token": "<ID token>", "full_name": "Ayşe Yılmaz",
+{ "provider": "google", "id_token": "<nonce'lu ID token>", "full_name": "Ayşe Yılmaz",
   "kvkk_read": true, "marketing_consent": false, "device_token": "<varsa>" }
 ```
 
@@ -57,6 +62,16 @@ Yanıt `/api/auth/login` ile aynıdır, ek olarak `email` ve `auth_provider`:
 - `consent_required`: yeni hesap için Aydınlatma Metni teyidi gerekir (`kvkk_read: true` ile yeniden gönderin).
 - `error` + `message`: belirteç geçersiz / süresi dolmuş / yöntem kapalı / e-posta doğrulanmamış / ad-soyad gerekli
   (`registration_requires_name` açıkken) / e-posta alınamadı / aynı IP'den çok fazla yeni kayıt.
+- `error` + `code: "nonce_invalid"`: belirteçte nonce yok, nonce bu sunucunun değil, 10 dakikası dolmuş ya da daha önce
+  kullanılmış. Uygulama yeni nonce alıp girişi baştan yapar (kullanıcı Google ekranını tekrar görmez).
+
+### 4a. Nonce — belirtecin başka sunucuda ya da ikinci kez kullanılmaması
+
+Tüm işletme sunucuları aynı Google Cloud istemcisini (aynı `aud`) kabul eder. Nonce olmadan bir sunucuya gönderilen
+belirteç (ör. kötü niyetli bir işletmecinin elinde) süresi dolana kadar (~1 saat) başka bir işletme sunucusunda da
+kullanılabilirdi. Artık her giriş, o sunucunun az önce verdiği nonce'u taşımak zorundadır: sunucu nonce'un yalnızca
+SHA-256 özetini `social_nonces` tablosunda tutar, 10 dakika geçerli sayar ve kabul edince tüketir. Başka sunucunun
+verdiği nonce bu sunucuda kayıtlı değildir; aynı belirteç ikinci kez gelirse nonce zaten kullanılmıştır.
 
 Eşleştirme sırası: (1) bu Google/Apple hesabının bağlı olduğu müşteri; (2) yoksa sağlayıcının doğruladığı **aynı
 e-postalı** müşteri — hesap ona bağlanır (önce Google, sonra Apple ile giren aynı kişi tek hesapta toplanır); (3) yoksa
@@ -75,10 +90,9 @@ gibidir. Apple adı yalnız ilk girişte uygulamaya verir; uygulama saklar ve `f
 
 - İmza yalnız **RS256** ve sağlayıcının `kid` ile seçilen anahtarıyla doğrulanır; `iss`, `aud`, `exp`, `iat` (60 sn
   kayma payı) ve `sub` zorunludur. Doğrulanmamış e-postalı belirteç reddedilir. Belirteç ve e-posta günlüğe yazılmaz.
-- Belirteç, aynı uygulamaya (`aud`) ait **tüm** işletme sunucularında geçerlidir: bir işletme sunucusuna gönderilen
-  belirteç, süresi dolana kadar (Google ~1 saat) başka bir işletme sunucusunda da kullanılabilir. Bu yüzden işletme
-  sunucularının hepsi aynı işletmeci tarafından (güvenilir) işletilmelidir. Google'ın ücretsiz Android kütüphanesi
-  sunucuya özel `nonce` desteklemediği için bu sınır şimdilik kabul edilmiştir.
+- Belirteç tek kullanımlıktır ve yalnız nonce'u veren sunucuda geçer (§4a). Mobil uygulama Google girişini Android
+  Credential Manager ile yapar (`modules/puv-google-id`); eski `@react-native-google-signin` kütüphanesinin ücretsiz
+  sürümü nonce desteklemediği için kaldırıldı.
 - Giriş ucu IP başına dakikada 20 istekle sınırlıdır; yeni hesap açma, telefonla kayıttaki IP sınırını paylaşır.
 
 ## 7. Paneller

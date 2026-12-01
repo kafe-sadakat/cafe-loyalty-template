@@ -1055,6 +1055,29 @@ def init_db(db_path: Any = None) -> None:
             );
         """)
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_customer_identities_customer ON customer_identities (customer_id);")
+        # Telefonla girişte 4 haneli PIN (SMS'siz hesap koruması, docs/PIN.md): PIN yalnızca tuzlu + anahtarlı PBKDF2
+        # özeti olarak tutulur. reset_until: kasada sıfırlamadan sonra yeni PIN belirleme penceresi.
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS customer_pins (
+                customer_id INTEGER PRIMARY KEY REFERENCES customers(id) ON DELETE CASCADE,
+                pin_hash TEXT NULL,
+                failed_count INTEGER NOT NULL DEFAULT 0,
+                locked_until TEXT NULL,
+                reset_until TEXT NULL,
+                updated_at TEXT NOT NULL
+            );
+        """)
+        # Google / Apple girişi için tek kullanımlık nonce (docs/SOCIAL_LOGIN.md §Nonce): belirteç bu sunucunun verdiği
+        # nonce'u taşımalı; başka işletme sunucusunda ya da ikinci kez kullanılamaz. Yalnız özet saklanır.
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS social_nonces (
+                nonce_hash TEXT PRIMARY KEY,
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                used_at TEXT NULL
+            );
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_social_nonces_expires ON social_nonces (expires_at);")
 
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS deleted_customers_registry (

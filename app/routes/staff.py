@@ -21,6 +21,7 @@ from app.services.staff import (
     staff_campaign_review,
     staff_lookup,
     staff_otp_reset,
+    staff_pin_reset,
     staff_redeem_reward,
     staff_register_customer,
     staff_search,
@@ -191,6 +192,17 @@ def otp_reset(req: PhoneIn, request: Request):
         return denied
     with get_db(immediate=True) as conn:
         result = staff_otp_reset(conn, req.phone, _name(request), auth.client_ip(request), _sid(request), req.customer_id)
+    _remember_customer_ids(request, result)
+    return result
+
+
+@router.post("/pin-reset")
+def pin_reset(req: PhoneIn, request: Request):
+    """"PIN'i sıfırla" (docs/PIN.md): müşteri kasadayken PIN'ini siler; müşteri 15 dakika içinde yeni PIN belirler."""
+    if (denied := _guard(request)) or (denied := _probe_guard(request, req.customer_id)):
+        return denied
+    with get_db(immediate=True) as conn:
+        result = staff_pin_reset(conn, req.phone, _name(request), auth.client_ip(request), _sid(request), req.customer_id)
     _remember_customer_ids(request, result)
     return result
 

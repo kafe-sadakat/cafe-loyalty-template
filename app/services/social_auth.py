@@ -12,9 +12,12 @@ Belirtecin kendisi ve e-posta günlüğe yazılmaz.
 """
 from __future__ import annotations
 
+import hashlib
 import logging
+import secrets
 import threading
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Any, Optional
 
 import jwt
@@ -52,6 +55,7 @@ class SocialIdentity:
     subject: str
     email: Optional[str]   # küçük harfli, sağlayıcı tarafından doğrulanmış; yoksa None
     name: Optional[str]    # belirteçteki ad (Google); Apple belirtecinde ad yoktur
+    nonce: Optional[str] = None   # belirtecin taşıdığı nonce (bu sunucunun verdiği tek kullanımlık değer olmalı)
 
 
 _jwk_clients: dict[str, jwt.PyJWKClient] = {}
@@ -139,4 +143,41 @@ def verify_id_token(provider: str, token: Any) -> SocialIdentity:
         subject=subject.strip(),
         email=email,
         name=_clean_name(claims.get("name")) if provider == "google" else None,
+        nonce=claims.get("nonce") if isinstance(claims.get("nonce"), str) else None,
     )
+
+
+# ------------------------------------------------------------------ tek kullanımlık nonce
+# Aynı Google Cloud istemcisini (aynı `aud`) kullanan TÜM işletme sunucuları aynı belirteci geçerli sayar: nonce olmadan
+# bir sunucuya gönderilen belirteç (ör. kötü niyetli bir işletmeci tarafından) ~1 saat içinde başka bir işletme sunucusunda
+# ya da aynı sunucuda yeniden kullanılabilirdi. Uygulama her girişten önce BU sunucudan nonce alır ve Google'a verir;
+# Google onu imzalı belirtecin içine koyar. Sunucu yalnızca kendi verdiği, süresi dolmamış, kullanılmamış nonce'u kabul
+# eder ve kabul edince tüketir.
+NONCE_TTL_SECONDS = 600
+NONCE_INVALID_MSG = "Giriş isteğinin süresi doldu. Lütfen tekrar deneyin."
+
+
+def _nonce_hash(nonce: str) -> str:
+    return hashlib.sha256(nonce.encode("utf-8")).hexdigest()
+
+
+def issue_nonce(conn: Any, now: datetime) -> str:
+    """Yeni tek kullanımlık nonce üretir ve özetini saklar (süresi dolmuşlar bu sırada temizlenir)."""
+    conn.execute("DELETE FROM social_nonces WHERE expires_at < ?", (now.isoformat(),))
+    nonce = secrets.token_urlsafe(32)
+    conn.execute(
+        "INSERT INTO social_nonces (nonce_hash, created_at, expires_at) VALUES (?, ?, ?)",
+        (_nonce_hash(nonce), now.isoformat(), (now + timedelta(seconds=NONCE_TTL_SECONDS)).isoformat()),
+    )
+    return nonce
+
+
+def consume_nonce(conn: Any, nonce: Optional[str], now: datetime) -> bool:
+    """Nonce bu sunucunun verdiği, süresi dolmamış ve kullanılmamış bir değerse tüketir ve True döner."""
+    if not isinstance(nonce, str) or not nonce or len(nonce) > 128:
+        return False
+    cur = conn.execute(
+        "UPDATE social_nonces SET used_at = ? WHERE nonce_hash = ? AND used_at IS NULL AND expires_at > ?",
+        (now.isoformat(), _nonce_hash(nonce), now.isoformat()),
+    )
+    return cur.rowcount == 1

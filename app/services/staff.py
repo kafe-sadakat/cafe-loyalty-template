@@ -15,6 +15,7 @@ from typing import Any, Optional
 from app.db import get_all_settings, log_audit
 from app.services import activity
 from app.services import otp as otp_service
+from app.services import pin as pin_service
 from app.services.admin import admin_create_customer, admin_redeem_reward
 from app.services.campaign_rewards import review_participant
 from app.services.directus_sync import sync_customer_to_directus
@@ -139,6 +140,8 @@ def customer_view(conn: sqlite3.Connection, row: sqlite3.Row) -> dict[str, Any]:
         "daily_limit": int(settings.get("daily_limit", "2") or 2),
         "reward_name": settings.get("reward_name", ""),
         "otp_enabled": otp_service.is_enabled(),   # "Doğrulama kilidini sıfırla" düğmesi yalnızca SMS doğrulaması açıkken
+        # "PIN'i sıfırla" düğmesi yalnızca SMS'siz PIN kipinde ve telefonlu hesapta (docs/PIN.md)
+        "pin_enabled": bool(pin_service.is_enabled() and row["phone_e164"]),
     }
 
 
@@ -300,7 +303,10 @@ def staff_register_customer(
         return {"status": "error", "message": err or "Müşteri kaydedilemedi."}
     row = conn.execute("SELECT id, phone_e164, display_name FROM customers WHERE id = ?", (summary["id"],)).fetchone()
     log_staff_action(conn, staff_name, "customer_registered", row["id"], mask_phone(phone), "Aydınlatma bilgilendirmesi çalışan onayıyla kaydedildi", ip, staff_id=staff_id)
-    return {"status": "success", "message": "Müşteri kaydedildi.", "customer": customer_view(conn, row)}
+    message = "Müşteri kaydedildi."
+    if pin_service.is_enabled():
+        message += " Müşteri 15 dakika içinde uygulamada numarasını girip 4 haneli PIN'ini belirlemeli."
+    return {"status": "success", "message": message, "customer": customer_view(conn, row)}
 
 
 def staff_redeem_reward(
@@ -322,6 +328,31 @@ def staff_redeem_reward(
         return {"status": "no_reward", "message": redeem_err or "Kullanılabilir ödül yok.", "customer": customer_view(conn, row)}
     log_staff_action(conn, staff_name, "reward_redeemed", row["id"], masked, "", ip, staff_id=staff_id)
     return {"status": "success", "message": "Hediye kahve kullandırıldı. Afiyet olsun! ☕", "customer": customer_view(conn, row)}
+
+
+def staff_pin_reset(
+    conn: sqlite3.Connection, raw_phone: Optional[str], staff_name: str, ip: str,
+    staff_id: Optional[int] = None, customer_id: Optional[int] = None,
+) -> dict[str, Any]:
+    """
+    "PIN'i sıfırla" (docs/PIN.md): PIN'ini unutan ya da PIN'i olmayan eski hesap, kasada kimliği görülerek sıfırlatır;
+    müşteri 15 dakika içinde telefonundan numarasını girip yeni PIN belirler. Denetim + personel işlem günlüğüne yazılır.
+    """
+    row, err = _find_customer(conn, raw_phone, customer_id)
+    if not row:
+        return {"status": "not_found", "message": err}
+    if not pin_service.is_enabled() or not row["phone_e164"]:
+        return {"status": "error", "message": "PIN bu kurulumda ya da bu hesapta kullanılmıyor.",
+                "customer": customer_view(conn, row)}
+    res = pin_service.reset(conn, row["id"], actor=f"staff:{staff_name}")
+    log_staff_action(conn, staff_name, "pin_reset", row["id"], mask_phone(row["phone_e164"]),
+                     "PIN sıfırlandı", ip, staff_id=staff_id)
+    return {
+        "status": "success",
+        "message": "PIN sıfırlandı. Müşteri 15 dakika içinde telefonundan numarasını girip yeni PIN belirlemeli.",
+        "reset": res,
+        "customer": customer_view(conn, row),
+    }
 
 
 def staff_otp_reset(

@@ -10,6 +10,9 @@ os.environ["UPLOAD_DIR"] = tempfile.mkdtemp(prefix="sadakat_uploads_")
 # Başlangıç hesaplarının parolası koddan değil ortamdan gelir (kaynak kodda parola yok): testler bu değerlerle girer.
 os.environ["MANAGER_PASSWORD"] = "Test-Mudur-2026"
 os.environ["STAFF_PASSWORD"] = "Test-Kasa-2026"
+# docs/PIN.md: canlıda (PIN_MODE=auto, OTP kapalı) telefonla girişte PIN zorunlu. Eski testler yalnızca telefonla giriş
+# yapar; PIN davranışı tests/test_pin_login.py içinde PIN_MODE açıkça değiştirilerek denenir.
+os.environ["PIN_MODE"] = "off"
 
 from starlette.testclient import TestClient
 from app.utils import hash_token

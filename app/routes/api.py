@@ -4,7 +4,9 @@ from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from typing import Optional, Dict, Any
 from app import auth as panel_auth
-from app.config import DEFAULT_BUSINESS_NAME, enabled_social_providers, get_vapid_settings, is_push_enabled
+from app.config import (
+    DEFAULT_BUSINESS_NAME, enabled_social_providers, get_vapid_settings, is_push_enabled, social_nonce_required,
+)
 from app.db import get_db
 from app.services.loyalty import (
     ConsentRequired,
@@ -35,9 +37,12 @@ from app.services.push import (
 )
 from app.services.campaign_rewards import join_campaign, submit_campaign
 from app.services import otp as otp_service, security, stamp_codes, student_verification
+from app.services import pin as pin_service
 from app.services.otp import OtpContext, OtpRequired
-from app.services.social_auth import SocialAuthError, verify_id_token
-from app.utils import check_rate_limit, mask_phone_for_log, hash_token, generate_token, get_istanbul_now_iso
+from app.services.social_auth import (
+    NONCE_INVALID_MSG, NONCE_TTL_SECONDS, SocialAuthError, consume_nonce, issue_nonce, verify_id_token,
+)
+from app.utils import check_rate_limit, mask_phone_for_log, hash_token, generate_token, get_istanbul_now, get_istanbul_now_iso
 
 logger = logging.getLogger("sadakat")
 
@@ -114,6 +119,7 @@ class ClaimRequest(BaseModel):
     # Yeni cihaz SMS doğrulaması (docs/OTP.md): otp_required yanıtından sonra aynı istek bu alanlarla yeniden gönderilir
     otp_challenge_id: Optional[str] = None
     otp_code: Optional[str] = None
+    pin: Optional[str] = None   # SMS'siz kipte hesap PIN'i (docs/PIN.md): pin_* yanıtından sonra aynı istekle
 
 
 def _claim_client(raw: Optional[Dict[str, Any]], request: Request) -> dict[str, Any]:
@@ -139,6 +145,7 @@ class CardLookupRequest(BaseModel):
     marketing_consent: Optional[bool] = None
     otp_challenge_id: Optional[str] = None   # docs/OTP.md
     otp_code: Optional[str] = None
+    pin: Optional[str] = None                # docs/PIN.md
 
 
 class SocialLoginRequest(BaseModel):
@@ -157,10 +164,17 @@ class OtpResendRequest(BaseModel):
 
 
 def otp_context(req: Any, request: Request) -> OtpContext:
-    """İstekteki OTP alanları (yalnızca müşteri giriş uçları). OTP_MODE=off iken kapı hiçbir şey yapmaz."""
+    """İstekteki doğrulama alanları (yalnızca müşteri giriş uçları): SMS kodu (docs/OTP.md) ve hesap PIN'i (docs/PIN.md)."""
     return OtpContext.from_request(
-        getattr(req, "otp_challenge_id", None), getattr(req, "otp_code", None), panel_auth.client_ip(request)
+        getattr(req, "otp_challenge_id", None), getattr(req, "otp_code", None), panel_auth.client_ip(request),
+        pin=getattr(req, "pin", None),
     )
+
+
+class PinChangeRequest(BaseModel):
+    new_pin: str
+    current_pin: Optional[str] = None
+    device_token: Optional[str] = None
 
 
 class MarketingConsentRequest(BaseModel):
@@ -212,6 +226,7 @@ class MeIdentifyRequest(BaseModel):
     marketing_consent: Optional[bool] = None
     otp_challenge_id: Optional[str] = None   # docs/OTP.md
     otp_code: Optional[str] = None
+    pin: Optional[str] = None                # docs/PIN.md
 
 
 class PushSubscribeRequest(BaseModel):
@@ -254,7 +269,24 @@ def api_home_data(request: Request, response: Response):
         data["push_enabled"] = is_push_enabled()
         # Uygulama yalnızca bu işletmede açık giriş yöntemlerinin düğmelerini gösterir
         data["auth_providers"] = enabled_social_providers()
+        # SMS'siz kipte telefonla girişte 4 haneli PIN (docs/PIN.md): uygulama Profil'de "PIN" bölümünü gösterir
+        data["pin_enabled"] = pin_service.is_enabled()
         return data
+
+
+@router.post("/auth/social/nonce")
+def api_auth_social_nonce(request: Request):
+    """
+    Google / Apple girişinden HEMEN önce alınan tek kullanımlık değer (docs/SOCIAL_LOGIN.md §Nonce). Uygulama bunu
+    Google'a verir; Google imzalı belirtecin içine koyar; /api/auth/social yalnızca bu sunucunun verdiği, 10 dakika
+    içinde ve bir kez kullanılan nonce'u kabul eder (belirteç başka işletme sunucusunda ya da ikinci kez geçmez).
+    """
+    client_ip = panel_auth.client_ip(request)
+    if not check_rate_limit(f"social_nonce_{client_ip}", max_requests=30, window_seconds=60):
+        return {"status": "error", "message": "Lütfen biraz bekleyip tekrar deneyiniz."}
+    with get_db(immediate=True) as conn:
+        nonce = issue_nonce(conn, get_istanbul_now())
+    return {"status": "success", "nonce": nonce, "expires_in": NONCE_TTL_SECONDS}
 
 
 @router.post("/auth/social")
@@ -276,6 +308,9 @@ def api_auth_social(req: SocialLoginRequest, request: Request, response: Respons
     try:
         device_token = resolve_device_token(request, req.device_token)
         with get_db(immediate=True) as conn:
+            if social_nonce_required() and not consume_nonce(conn, identity.nonce, get_istanbul_now()):
+                logger.info("%s girişi: nonce yok / geçersiz / kullanılmış", provider)
+                return {"status": "error", "code": "nonce_invalid", "message": NONCE_INVALID_MSG}
             success, card_data, err_msg = login_with_social(
                 conn, identity, existing_device_token=device_token, consent=build_consent(req, request),
             )
@@ -414,8 +449,9 @@ def api_claim(req: ClaimRequest, request: Request, response: Response):
             path="/", max_age=stamp_codes.HOLD_SECONDS,
         )
     elif (hold_secret and result.get("status") not in ("need_auth", "consent_required", "error")
-          and not otp_service.is_otp_status(result.get("status"))):
-        # OTP bekleniyorsa ayrılan kod bu tarayıcıda kalır: kod doğrulanınca aynı damga işlenir
+          and not otp_service.is_otp_status(result.get("status"))
+          and not pin_service.is_pin_status(result.get("status"))):
+        # OTP / PIN bekleniyorsa ayrılan kod bu tarayıcıda kalır: doğrulanınca aynı damga işlenir
         response.delete_cookie(key=stamp_codes.HOLD_COOKIE, path="/")
 
     active_token = result.get("new_device_token")
@@ -558,6 +594,26 @@ def api_marketing_consent(req: MarketingConsentRequest, request: Request):
         if bool(customer.get("marketing_consent")) != bool(req.consent):
             set_marketing_consent(conn, customer["id"], req.consent, ip=client_ip, channel="site içi bildirim anahtarı")
     return {"status": "success", "marketing_consent": req.consent}
+
+
+@router.post("/me/pin")
+def api_me_pin(req: PinChangeRequest, request: Request):
+    """
+    Girişli müşteri (bağlı cihazından) 4 haneli PIN belirler ya da değiştirir (docs/PIN.md). PIN'i varsa mevcut PIN
+    istenir; hatalı denemeler girişteki kilide sayılır. Yanıt: success | pin_weak | pin_required | pin_invalid | pin_locked.
+    """
+    client_ip = panel_auth.client_ip(request)
+    if not check_rate_limit(f"me_pin_{client_ip}", max_requests=10, window_seconds=60):
+        return {"status": "error", "message": "Çok fazla istek yapıldı. Lütfen biraz bekleyin."}
+    if not pin_service.is_enabled():
+        return {"status": "error", "message": "Bu işletmede PIN kullanılmıyor."}
+    with get_db(immediate=True) as conn:
+        customer, _ = resolve_customer(conn, request, req.device_token)
+        if not customer:
+            return {"status": "device_not_found", "message": "Müşteri kaydı bulunamadı."}
+        if not customer.get("phone_e164"):
+            return {"status": "error", "message": "Google ile açılan hesapta PIN gerekmez."}
+        return pin_service.change_pin(conn, customer["id"], req.current_pin, req.new_pin, client_ip)
 
 
 class MarketingReconfirmRequest(BaseModel):

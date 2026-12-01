@@ -56,8 +56,20 @@ def token(provider="google", key=_KEY, alg="RS256", **overrides):
     return jwt.encode(claims, signing_key, algorithm=alg, headers={"kid": "test"})
 
 
+def fresh_nonce(c):
+    """Uygulama gibi: girişten hemen önce bu sunucudan tek kullanımlık nonce alınır (docs/SOCIAL_LOGIN.md §Nonce)."""
+    res = c.post("/api/auth/social/nonce").json()
+    assert res["status"] == "success" and len(res["nonce"]) >= 32
+    return res["nonce"]
+
+
 def social(c, provider="google", consent=True, **kw):
-    body = {"provider": provider, "id_token": kw.pop("id_token", None) or token(provider, **kw.pop("claims", {}))}
+    claims = dict(kw.pop("claims", {}))
+    id_token = kw.pop("id_token", None)
+    if id_token is None:
+        claims.setdefault("nonce", fresh_nonce(c))
+        id_token = token(provider, **claims)
+    body = {"provider": provider, "id_token": id_token}
     if consent:
         body.update(CONSENT)
     body.update(kw)
@@ -377,3 +389,49 @@ def test_old_database_is_migrated_without_losing_customers_or_their_stamps(clien
     # İkinci açılışta yeniden kurulum yapılmaz
     _make_customer_phone_nullable(setup_test_db)
     assert _notnull(setup_test_db) == 0
+
+
+# --- tek kullanımlık nonce (docs/SOCIAL_LOGIN.md §Nonce) ----------------------------------------------------------------
+
+def test_token_without_nonce_is_rejected():
+    res = social(new_client(), claims={"nonce": None})
+    assert res["status"] == "error" and res["code"] == "nonce_invalid"
+
+
+def test_nonce_from_another_server_is_rejected():
+    # Başka bir işletme sunucusunun verdiği nonce bu sunucunun kayıtlarında yoktur
+    res = social(new_client(), claims={"nonce": "baska-sunucunun-verdigi-nonce-degeri-1234567890"})
+    assert res["status"] == "error" and res["code"] == "nonce_invalid"
+
+
+def test_same_token_cannot_be_replayed():
+    c = new_client()
+    tok = token(nonce=fresh_nonce(c))
+    first = social(c, id_token=tok)
+    assert first["status"] == "success"
+    again = social(new_client(), id_token=tok)
+    assert again["status"] == "error" and again["code"] == "nonce_invalid"
+
+
+def test_expired_nonce_is_rejected(monkeypatch):
+    from datetime import timedelta
+    from app.routes import api as api_routes
+    from app.utils import get_istanbul_now
+    c = new_client()
+    nonce = fresh_nonce(c)
+    later = get_istanbul_now() + timedelta(seconds=social_auth.NONCE_TTL_SECONDS + 5)
+    monkeypatch.setattr(api_routes, "get_istanbul_now", lambda: later)
+    res = social(c, id_token=token(nonce=nonce))
+    assert res["status"] == "error" and res["code"] == "nonce_invalid"
+
+
+def test_nonces_are_stored_only_as_hashes():
+    nonce = fresh_nonce(new_client())
+    with get_db() as conn:
+        rows = [r[0] for r in conn.execute("SELECT nonce_hash FROM social_nonces").fetchall()]
+    assert rows and nonce not in rows
+
+
+def test_nonce_can_be_disabled_for_legacy_clients(monkeypatch):
+    monkeypatch.setenv("SOCIAL_NONCE_REQUIRED", "0")
+    assert social(new_client(), claims={"nonce": None})["status"] == "success"

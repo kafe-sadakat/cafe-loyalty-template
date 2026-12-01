@@ -26,6 +26,7 @@ from app.services.push import link_anonymous_subscriptions, notify_customer_afte
 from app.services.directus_sync import anonymize_directus_customer, sync_customer_to_directus
 from app.services import activity, fraud, nfc_sun, stamp_codes
 from app.services import otp as otp_service
+from app.services import pin as pin_service
 from app.services.otp import OtpContext, OtpRequired
 from app.services.social_auth import SocialIdentity
 logger = logging.getLogger("sadakat")
@@ -516,12 +517,15 @@ def get_or_create_customer_with_device(
     `otp` (yalnızca müşteri giriş uçları geçer): OTP_MODE=new_device iken KAYITLI müşterinin numarası ona bağlı olmayan
     bir cihazdan girilirse, hiçbir değişiklik yapılmadan OtpRequired fırlatılır (docs/OTP.md); kod doğruysa akış aynen sürer.
     OTP_MODE=always iken buna ek olarak YENİ kayıt da numara doğrulanmadan oluşturulmaz (gate_new_registration).
+    SMS'siz kipte (docs/PIN.md) aynı yerlerde PIN kapısı çalışır: kayıtlı numara + bağlı olmayan cihaz → PIN; yeni kayıt →
+    PIN belirlenmeden hesap açılmaz (pin_service.PinRequired, OtpRequired'ın alt sınıfı).
     Dönüş: (customer_id, raw_device_token, display_name)
     """
     cursor = conn.cursor()
     if not now_iso:
         now_iso = get_istanbul_now().isoformat()
     is_fresh_account = False  # yeni açılan (veya silinmişken geri dönen) hesap: anti-fraud denetimine girer
+    new_pin: Optional[str] = None  # yeni kayıtta belirlenen (denetlenmiş) PIN; hesap oluşunca yazılır
 
     cursor.execute("SELECT id, display_name, deleted_at FROM customers WHERE phone_e164 = ?", (phone_e164,))
     customer = cursor.fetchone()
@@ -543,6 +547,8 @@ def get_or_create_customer_with_device(
         if not customer["deleted_at"]:
             # Yeni cihaz doğrulaması (OTP): cihaz bağlama / ad / rıza yazımından ÖNCE. Silinmiş hesap yeni kayıt sayılır.
             otp_service.gate_new_device(conn, phone_e164, customer_id, existing_device_token, otp)
+            # SMS'siz kip: numarayı bilmek yetmez, bağlı olmayan cihazda hesabın PIN'i istenir (docs/PIN.md)
+            pin_service.gate_existing(conn, customer_id, existing_device_token, otp)
         if customer["deleted_at"] and not consent_is_valid(consent):
             raise ConsentRequired()
         full_name = clean_full_name((consent or {}).get("full_name"))
@@ -551,6 +557,7 @@ def get_or_create_customer_with_device(
         if customer["deleted_at"]:
             # OTP_MODE=always: geri dönen (silinmiş) hesap yeni kayıt sayılır → numara SMS koduyla doğrulanır
             otp_service.gate_new_registration(conn, phone_e164, otp)
+            new_pin = pin_service.gate_new_registration(otp)
         # ADR-47: otomatik adlı (userN) ya da silinmişken dönen hesap girişte yazdığı ad-soyadı alır; adı olanın adı değişmez
         if full_name and (customer["deleted_at"] or not display_name or _DEFAULT_NAME_RE.fullmatch(str(display_name))):
             display_name = full_name
@@ -561,6 +568,8 @@ def get_or_create_customer_with_device(
         if customer["deleted_at"]:
             is_fresh_account = True
             cursor.execute("UPDATE customers SET deleted_at = NULL WHERE id = ?", (customer_id,))
+            if new_pin:
+                pin_service.set_pin(conn, customer_id, new_pin)
             activity.record_registration(conn, customer_id, channel, returning=True,
                                          ip=(consent or {}).get("ip") or "", device_token=existing_device_token)
             # Silinmiş kaydın eski rıza izleri yeni onayla yeniden yazılır
@@ -586,11 +595,15 @@ def get_or_create_customer_with_device(
         # OTP_MODE=always: numara SMS koduyla doğrulanmadan müşteri OLUŞTURULMAZ (rıza / ad denetiminden sonra:
         # eksik formda boşuna SMS gitmesin)
         otp_service.gate_new_registration(conn, phone_e164, otp)
+        # SMS'siz kip: 4 haneli PIN belirlenmeden hesap açılmaz (sonraki cihazlarda numarayı bilmek yetmesin)
+        new_pin = pin_service.gate_new_registration(otp)
         cursor.execute(
             "INSERT INTO customers (phone_e164, created_at) VALUES (?, ?)",
             (phone_e164, now_iso)
         )
         customer_id = cursor.lastrowid
+        if new_pin:
+            pin_service.set_pin(conn, customer_id, new_pin)
         if new_ip:
             rate_limit_record(f"new_account_{new_ip}")
         is_fresh_account = True
@@ -1845,6 +1858,8 @@ def get_home_data(conn: sqlite3.Connection, device_token: Optional[str]) -> dict
             "phone_formatted": card["phone_formatted"],
             "formatted_phone": card["formatted_phone"],
             "email": card["email"],
+            # SMS'siz kipte telefonlu hesabın PIN'i var mı (yoksa uygulama Profil'de "PIN belirle" önerir; docs/PIN.md)
+            "pin_set": pin_service.has_pin(conn, customer["id"]) if card["phone_e164"] else None,
             "current_stamps": card["current_stamps"],
             "stamp_target": card["stamp_target"],
             "usable_rewards_count": card["usable_rewards_count"],
@@ -1872,6 +1887,7 @@ def get_home_data(conn: sqlite3.Connection, device_token: Optional[str]) -> dict
             "phone_formatted": None,
             "formatted_phone": None,
             "email": None,
+            "pin_set": None,
             "current_stamps": 0,
             "stamp_target": stamp_target,
             "usable_rewards_count": 0,
@@ -2268,6 +2284,7 @@ def anonymize_customer(
     # Telefonsuz (Google / Apple) hesapta telefon boş kalır; telefonlu hesapta eski davranış (benzersiz yer tutucu)
     anonymized_phone = f"+900000000000_silindi_{customer_id}" if phone_e164 else None
     cursor.execute("DELETE FROM customer_identities WHERE customer_id = ?", (customer_id,))
+    pin_service.clear(conn, customer_id)
     cursor.execute(
         """
         UPDATE customers

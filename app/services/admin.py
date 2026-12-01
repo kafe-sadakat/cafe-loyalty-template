@@ -297,6 +297,9 @@ def admin_create_customer(
         # Anti-fraud: hesabını daha önce silmiş numara kasadan yeniden kaydedilse de bonussuz başlar.
         from app.services.loyalty import apply_returning_user_guard
         apply_returning_user_guard(conn, cid, phone_e164, [])
+        # docs/PIN.md: panel kaydı PIN sormaz → müşteri 15 dakika içinde uygulamadan numarasını girip PIN belirler
+        from app.services import pin as pin_service
+        pin_service.open_setup_window(conn, cid)
 
     if consent:
         from app.services.loyalty import record_consent
