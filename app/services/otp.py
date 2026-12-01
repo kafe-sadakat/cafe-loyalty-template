@@ -6,6 +6,10 @@ Kural (OTP_MODE=new_device): KAYITLI (silinmemiş) bir müşterinin numarası, o
 ve istemci {"status": "otp_required", ...} alır. Kod doğrulanınca istek bugünkü gibi işlenir. Yeni kayıt ve zaten bağlı
 cihaz kod istemez. OTP_MODE=off (varsayılan) iken bu modül hiçbir şey yapmaz ve hiçbir OTP ayarını okumaz.
 
+OTP_MODE=always: yukarıdakine ek olarak YENİ KAYIT (ve silinmiş hesabın geri dönüşü) da numaraya giden kod
+doğrulanmadan oluşturulmaz (gate_new_registration). Bu kipte yanıt metni nötrdür: yeni ve kayıtlı numara aynı yanıtı
+alır (numaranın kayıtlı olup olmadığı ele verilmez).
+
 HESAP NUMARALANDIRMA (bilinçli kabul edilmiş ödünleşim): "otp_required" yanıtı, numaranın kayıtlı bir müşteriye ait
 olduğunu ele verir (yeni numara doğrudan kayıt olur). İşletme sahibi bu politikayı seçti; zararı IP başına istek sınırları,
 numara başına günlük SMS sınırı ve maskeli numara (+90 5** *** ** 12) ile sınırlanır.
@@ -62,6 +66,8 @@ _OTP_KEYS = ("status", "challenge_id", "masked_phone", "expires_in", "resend_in"
 
 MSG_REQUIRED = ("Bu numara başka bir cihazda kayıtlı. Güvenliğin için {masked} numarasına SMS ile 6 haneli bir kod "
                 "gönderdik; kodu yazınca bu cihaz kartına bağlanır.")
+MSG_REQUIRED_ALWAYS = ("Numaranı doğrulamamız gerekiyor: {masked} numarasına SMS ile 6 haneli bir kod gönderdik. "
+                       "Kodu yazınca devam edebilirsin.")
 MSG_INVALID = "Kod hatalı. {left} deneme hakkın kaldı."
 MSG_EXPIRED = "Kodun süresi doldu ya da kod artık geçerli değil. Yeni kod iste."
 MSG_LOCKED = "Çok fazla hatalı deneme yapıldı. Lütfen {wait} sonra tekrar dene ya da kasiyerden yardım iste."
@@ -102,7 +108,12 @@ def _now() -> datetime:
 
 
 def is_enabled() -> bool:
-    return get_otp_mode() == "new_device"
+    return get_otp_mode() in ("new_device", "always")
+
+
+def verifies_new_numbers() -> bool:
+    """OTP_MODE=always: yeni kayıt da SMS koduyla doğrulanır."""
+    return get_otp_mode() == "always"
 
 
 def is_otp_status(status: Any) -> bool:
@@ -187,7 +198,8 @@ def _required(row: sqlite3.Row | dict, now: datetime, resend_seconds: int) -> di
         "masked_phone": masked,
         "expires_in": _secs(expires - now),
         "resend_in": min(_secs(sent + timedelta(seconds=resend_seconds) - now), _secs(expires - now)),
-        "message": MSG_REQUIRED.format(masked=masked),
+        # always kipinde nötr metin: yeni ve kayıtlı numara ayırt edilemez
+        "message": (MSG_REQUIRED_ALWAYS if verifies_new_numbers() else MSG_REQUIRED).format(masked=masked),
     }
 
 
@@ -410,9 +422,31 @@ def gate_new_device(
     raise OtpRequired(_challenge(conn, phone_e164, ctx.ip, cfg, now))
 
 
-def _verify(conn: sqlite3.Connection, row: sqlite3.Row, code: Optional[str], customer_id: int, ip: str,
+def gate_new_registration(conn: sqlite3.Connection, phone_e164: str, ctx: Optional[OtpContext]) -> None:
+    """
+    OTP_MODE=always: YENİ müşteri (ya da silinmiş hesabın geri dönüşü) oluşturulmadan ÖNCE çağrılır
+    (loyalty.get_or_create_customer_with_device). Numara SMS koduyla doğrulanmadıkça OtpRequired fırlatılır ve hiçbir
+    kayıt oluşturulmaz; çağıran işlemi COMMIT etmelidir. `ctx` yoksa (kasiyer / müdür panelinden ekleme) kod istenmez.
+    """
+    if ctx is None or not verifies_new_numbers():
+        return
+    cfg = get_otp_settings()
+    now = _now()
+    if ctx.challenge_id:
+        row = _get_challenge(conn, ctx.challenge_id)
+        if row is None or row["purpose"] != PURPOSE_NEW_DEVICE:
+            raise OtpRequired(_expired())
+        if row["phone_e164"] == phone_e164:
+            _verify(conn, row, ctx.code, None, ctx.ip, cfg, now)
+            return
+    raise OtpRequired(_challenge(conn, phone_e164, ctx.ip, cfg, now))
+
+
+def _verify(conn: sqlite3.Connection, row: sqlite3.Row, code: Optional[str], customer_id: Optional[int], ip: str,
             cfg: dict[str, Any], now: datetime) -> None:
+    """customer_id None: yeni kayıt doğrulaması (müşteri henüz yok)."""
     max_attempts = cfg["max_attempts"]
+    actor = f"customer:{customer_id}" if customer_id is not None else "system"
     if row["consumed_at"] or _is_expired(row, now):
         raise OtpRequired(_expired())
     if _lock_state(conn, row, ip, cfg):
@@ -432,8 +466,8 @@ def _verify(conn: sqlite3.Connection, row: sqlite3.Row, code: Optional[str], cus
         left = min(max_attempts - ip_used, ATTEMPT_CEILING - (row["attempts"] + 1))
         if left <= 0:
             scope = "tüm cihazlar için" if row["attempts"] + 1 >= ATTEMPT_CEILING else "bu bağlantı için"
-            log_audit(conn, f"customer:{customer_id}", "otp_locked",
-                      f"Yeni cihaz SMS kodu çok kez hatalı girildi; {scope} kilitlendi.")
+            log_audit(conn, actor, "otp_locked",
+                      f"SMS doğrulama kodu çok kez hatalı girildi; {scope} kilitlendi.")
             raise OtpRequired(_locked(_until_expiry(row, now)))
         raise OtpRequired({"status": "otp_invalid", "attempts_left": left, "message": MSG_INVALID.format(left=left)})
     used = conn.execute(
@@ -441,7 +475,10 @@ def _verify(conn: sqlite3.Connection, row: sqlite3.Row, code: Optional[str], cus
     ).rowcount
     if not used:   # aynı kod eşzamanlı iki istekte: yalnızca biri geçer
         raise OtpRequired(_expired())
-    log_audit(conn, f"customer:{customer_id}", "otp_verified", "Yeni cihaz SMS koduyla doğrulandı ve karta bağlandı.")
+    if customer_id is None:
+        log_audit(conn, actor, "otp_verified", "Yeni kayıt için telefon numarası SMS koduyla doğrulandı.")
+    else:
+        log_audit(conn, actor, "otp_verified", "Yeni cihaz SMS koduyla doğrulandı ve karta bağlandı.")
 
 
 def _open_challenge(conn: sqlite3.Connection, phone_e164: str, now: datetime) -> Optional[sqlite3.Row]:
