@@ -21,7 +21,7 @@ from app.services import social_auth
 from app.services.social_auth import SocialAuthError, verify_id_token
 
 GOOGLE_AUD = "1234-web.apps.googleusercontent.com"
-APPLE_AUD = "app.puv.mobile"
+APPLE_AUD = "app.muhrum.mobile"
 CONSENT = {"kvkk_read": True}
 MANAGER = {"username": "mudur", "password": "Test-Mudur-2026"}
 

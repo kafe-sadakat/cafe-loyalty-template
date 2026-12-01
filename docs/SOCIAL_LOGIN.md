@@ -12,7 +12,7 @@ uç `POST /api/auth/social` (`app/routes/api.py`). Testler: `tests/test_social_l
 | Değişken | Değer |
 |---|---|
 | `GOOGLE_CLIENT_IDS` | Google Cloud'daki **Web uygulaması** türü OAuth istemci kimliği (`…apps.googleusercontent.com`). Mobil uygulamanın `GOOGLE_WEB_CLIENT_ID`'si ile aynı değer. Birden fazlaysa virgülle. |
-| `APPLE_CLIENT_IDS` | iOS paket kimliği (ör. `app.puv.mobile`). Web için Services ID eklenebilir. |
+| `APPLE_CLIENT_IDS` | iOS paket kimliği (ör. `app.muhrum.mobile`). Web için Services ID eklenebilir. |
 | `SOCIAL_NONCE_REQUIRED` | `1` (varsayılan): belirteç bu sunucunun verdiği tek kullanımlık `nonce`u taşımalı (§4a). `0` yalnız nonce desteklemeyen eski istemci için geçici kaçış yoludur. |
 
 Boş bırakılan sağlayıcı kapalıdır: `GET /api/home-data` yanıtındaki `auth_providers` listesinde yer almaz, uygulama o
@@ -23,25 +23,25 @@ Sunucu, sağlayıcının açık anahtarlarını ilk girişte indirir ve 1 saat �
 
 ## 2. Google Cloud kurulumu (bir kez, uygulama sahibi yapar)
 
-1. <https://console.cloud.google.com> → yeni proje (ör. "Puv").
+1. <https://console.cloud.google.com> → yeni proje (ör. "Mührüm").
 2. **API'ler ve Hizmetler → OAuth izin ekranı**: Harici; uygulama adı, destek e-postası, gizlilik politikası adresi.
    Yalnız `openid`, `email`, `profile` kullanıldığı için Google incelemesi gerekmez; durumu **Üretimde** yapın.
 3. **Kimlik Bilgileri → OAuth istemci kimliği oluştur → Web uygulaması**. Çıkan kimlik:
    sunucuda `GOOGLE_CLIENT_IDS`, mobilde `GOOGLE_WEB_CLIENT_ID`.
-4. **Android** türünde istemci kimliği: paket adı `app.puv.mobile` + imza sertifikasının **SHA-1** parmak izi.
+4. **Android** türünde istemci kimliği: paket adı `app.muhrum.mobile` + imza sertifikasının **SHA-1** parmak izi.
    Her imza için ayrı bir Android istemcisi gerekir:
    - Play App Signing anahtarı (Play Console → Uygulama bütünlüğü → Uygulama imzalama) — mağazadan inen uygulama;
    - yükleme anahtarı (`keytool -list -v -keystore puv-upload.jks -alias puv-upload`) — elle kurulan imzalı APK;
    - geliştirme derlemesi için hata ayıklama anahtarı.
    Bu kimlik uygulamaya yazılmaz; Google, paket adı + SHA-1 eşleşmesine bakar. Eşleşmezse giriş `DEVELOPER_ERROR` verir.
-5. **iOS** türünde istemci kimliği (iPhone sürümü için): paket kimliği `app.puv.mobile`. Mobilde `GOOGLE_IOS_CLIENT_ID`
+5. **iOS** türünde istemci kimliği (iPhone sürümü için): paket kimliği `app.muhrum.mobile`. Mobilde `GOOGLE_IOS_CLIENT_ID`
    ve tersine çevrilmiş hâli `GOOGLE_IOS_URL_SCHEME` (`com.googleusercontent.apps.…`).
 
 ## 3. Apple kurulumu (iPhone sürümü için)
 
 Apple Developer Program üyeliği gerekir. App Store, Google ile girişi olan uygulamada Apple ile girişi de zorunlu tutar.
 App ID'de **Sign In with Apple** yeteneği açılır (EAS derlemesi `ios.usesAppleSignIn` ile bunu yönetir). Sunucuda
-`APPLE_CLIENT_IDS=app.puv.mobile`. Apple ile giriş yalnız iPhone'da sunulur; Android'de Google düğmesi vardır.
+`APPLE_CLIENT_IDS=app.muhrum.mobile`. Apple ile giriş yalnız iPhone'da sunulur; Android'de Google düğmesi vardır.
 
 ## 4. API
 

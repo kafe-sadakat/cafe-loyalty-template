@@ -210,7 +210,7 @@ def is_push_enabled() -> bool:
 # Bunlar gizli değildir (istemci kimlikleri uygulamanın içinde de bulunur), ama kuruluma özeldir: varsayılan YOKTUR.
 #   GOOGLE_CLIENT_IDS: Google Cloud'daki "Web uygulaması" OAuth istemci kimliği (mobil uygulamanın webClientId'si; Android
 #                      ve iOS belirteçlerinin `aud`u budur). Birden fazlaysa virgülle.
-#   APPLE_CLIENT_IDS : iOS paket kimliği (ör. app.puv.mobile); web için Services ID eklenebilir. Virgülle.
+#   APPLE_CLIENT_IDS : iOS paket kimliği (ör. app.muhrum.mobile); web için Services ID eklenebilir. Virgülle.
 SOCIAL_PROVIDERS = ("google", "apple")
 
 
