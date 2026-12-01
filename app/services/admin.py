@@ -164,6 +164,7 @@ def get_all_customers_admin(conn: sqlite3.Connection, search: Optional[str] = No
         SELECT
             c.id,
             c.phone_e164,
+            c.email,
             c.display_name,
             c.created_at,
             COALESCE(c.marketing_consent, 0) as marketing_consent,
@@ -179,8 +180,9 @@ def get_all_customers_admin(conn: sqlite3.Connection, search: Optional[str] = No
     params = []
     if search and search.strip():
         q = f"%{search.strip()}%"
-        query += " AND (c.phone_e164 LIKE ? OR COALESCE(c.display_name, 'user' || c.id) LIKE ?)"
-        params.extend([q, q])
+        query += (" AND (c.phone_e164 LIKE ? OR COALESCE(c.display_name, 'user' || c.id) LIKE ?"
+                  " OR COALESCE(c.email, '') LIKE ?)")
+        params.extend([q, q, q.lower()])
 
     query += " ORDER BY c.id DESC LIMIT 300"
 
@@ -197,8 +199,10 @@ def get_all_customers_admin(conn: sqlite3.Connection, search: Optional[str] = No
             "id": cid,
             "display_name": display_name,
             "phone_e164": r["phone_e164"],
-            "masked_phone": mask_phone(r["phone_e164"]),
-            "formatted_phone": format_phone(r["phone_e164"]),
+            # Google / Apple ile kayıtlı müşterinin telefonu yoktur: panel e-postayı gösterir
+            "masked_phone": mask_phone(r["phone_e164"]) if r["phone_e164"] else "",
+            "formatted_phone": format_phone(r["phone_e164"]) if r["phone_e164"] else "",
+            "email": r["email"],
             "current_stamps": r["current_stamps"],
             "pending_rewards": r["pending_rewards"],
             "first_visit": r["first_visit"],

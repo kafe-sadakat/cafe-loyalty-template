@@ -4,7 +4,7 @@ from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from typing import Optional, Dict, Any
 from app import auth as panel_auth
-from app.config import DEFAULT_BUSINESS_NAME, get_vapid_settings, is_push_enabled
+from app.config import DEFAULT_BUSINESS_NAME, enabled_social_providers, get_vapid_settings, is_push_enabled
 from app.db import get_db
 from app.services.loyalty import (
     ConsentRequired,
@@ -20,6 +20,7 @@ from app.services.loyalty import (
     get_home_data,
     update_customer_profile,
     lookup_card_by_phone,
+    login_with_social,
     check_reward_redemption_status,
     confirm_reward_redemption,
     delete_customer_data,
@@ -35,6 +36,7 @@ from app.services.push import (
 from app.services.campaign_rewards import join_campaign, submit_campaign
 from app.services import otp as otp_service, security, stamp_codes, student_verification
 from app.services.otp import OtpContext, OtpRequired
+from app.services.social_auth import SocialAuthError, verify_id_token
 from app.utils import check_rate_limit, mask_phone_for_log, hash_token, generate_token, get_istanbul_now_iso
 
 logger = logging.getLogger("sadakat")
@@ -139,6 +141,17 @@ class CardLookupRequest(BaseModel):
     otp_code: Optional[str] = None
 
 
+class SocialLoginRequest(BaseModel):
+    """Google / Apple ile giriş-kayıt (docs/SOCIAL_LOGIN.md). Telefon yoktur; kimlik belirteci sunucuda doğrulanır."""
+    provider: str                     # "google" | "apple"
+    id_token: str
+    full_name: Optional[str] = None   # Apple adı yalnızca ilk girişte uygulamaya verir; uygulama saklayıp yollar
+    device_token: Optional[str] = None
+    kvkk_read: Optional[bool] = None
+    explicit_consent: Optional[bool] = None
+    marketing_consent: Optional[bool] = None
+
+
 class OtpResendRequest(BaseModel):
     challenge_id: Optional[str] = None
 
@@ -183,7 +196,9 @@ class RedeemConfirmRequest(BaseModel):
 
 
 class DeleteDataRequest(BaseModel):
-    phone: str
+    # Teyit: telefonla kayıtlı hesapta telefon numarası, Google / Apple ile kayıtlı (telefonsuz) hesapta e-posta
+    phone: Optional[str] = None
+    email: Optional[str] = None
     device_token: Optional[str] = None
 
 
@@ -237,7 +252,46 @@ def api_home_data(request: Request, response: Response):
             set_device_cookie(response, device_token)
             data["device_token"] = device_token
         data["push_enabled"] = is_push_enabled()
+        # Uygulama yalnızca bu işletmede açık giriş yöntemlerinin düğmelerini gösterir
+        data["auth_providers"] = enabled_social_providers()
         return data
+
+
+@router.post("/auth/social")
+def api_auth_social(req: SocialLoginRequest, request: Request, response: Response):
+    """
+    Google / Apple ile giriş ve kayıt. Yanıt /api/auth/login ile aynıdır (success + device_token | consent_required |
+    error). SMS kodu istenmez: e-postayı ve hesabı sağlayıcı doğrulamıştır.
+    """
+    client_ip = panel_auth.client_ip(request)
+    if not check_rate_limit(f"social_api_{client_ip}", max_requests=20, window_seconds=60):
+        return {"status": "error", "message": "Lütfen biraz bekleyip tekrar deneyiniz."}
+    provider = (req.provider or "").strip().lower()
+    try:
+        # Ağ çağrısı (açık anahtar indirme, önbellekli) yazma kilidi alınmadan ÖNCE yapılır
+        identity = verify_id_token(provider, req.id_token)
+    except SocialAuthError as exc:
+        return {"status": "error", "message": str(exc)}
+
+    try:
+        device_token = resolve_device_token(request, req.device_token)
+        with get_db(immediate=True) as conn:
+            success, card_data, err_msg = login_with_social(
+                conn, identity, existing_device_token=device_token, consent=build_consent(req, request),
+            )
+            if not success or not card_data:
+                return {"status": "error", "message": err_msg}
+    except ConsentRequired:
+        return {"status": "consent_required", "message": CONSENT_REQUIRED_MSG}
+    except Exception as exc:
+        logger.error("Google/Apple ile giriş sırasında beklenmeyen hata (%s): %s", provider, type(exc).__name__)
+        return {"status": "error", "message": "İşlem sırasında geçici bir hata oluştu. Lütfen tekrar deneyiniz."}
+
+    new_token = card_data.pop("_new_device_token", None)
+    if new_token:
+        set_device_cookie(response, new_token)
+        card_data["device_token"] = new_token
+    return {"status": "success", **card_data}
 
 
 @router.post("/auth/login")
@@ -668,7 +722,8 @@ def api_delete_my_data(req: DeleteDataRequest, request: Request, response: Respo
 
     device_token = resolve_device_token(request, req.device_token)
     with get_db(immediate=True) as conn:
-        success, err_msg = delete_customer_data(conn, raw_phone=req.phone, device_token=device_token)
+        success, err_msg = delete_customer_data(conn, raw_phone=req.phone, device_token=device_token,
+                                                raw_email=req.email)
         if not success:
             failed = True
         else:
@@ -676,7 +731,7 @@ def api_delete_my_data(req: DeleteDataRequest, request: Request, response: Respo
     if failed:
         security.log_event(
             "customer_delete_denied", "medium", ip=client_ip, path="/api/delete-my-data", method="POST",
-            detail="Veri silme isteği doğrulanamadı (cihaz/telefon eşleşmedi).",
+            detail="Veri silme isteği doğrulanamadı (cihaz/telefon/e-posta eşleşmedi).",
         )
         return {"status": "error", "message": err_msg}
 
@@ -696,11 +751,12 @@ def api_me_export(req: DeleteDataRequest, request: Request):
         return {"status": "error", "message": "Çok fazla istek yapıldı. Lütfen biraz bekleyiniz."}
     device_token = resolve_device_token(request, req.device_token)
     with get_db(immediate=True) as conn:
-        success, data, err_msg = export_customer_data(conn, raw_phone=req.phone, device_token=device_token)
+        success, data, err_msg = export_customer_data(conn, raw_phone=req.phone, device_token=device_token,
+                                                      raw_email=req.email)
     if not success:
         security.log_event(
             "customer_export_denied", "medium", ip=client_ip, path="/api/me/export", method="POST",
-            detail="Veri kopyası isteği doğrulanamadı (cihaz/telefon eşleşmedi).",
+            detail="Veri kopyası isteği doğrulanamadı (cihaz/telefon/e-posta eşleşmedi).",
         )
         return {"status": "error", "message": err_msg}
     return {"status": "success", "data": data}

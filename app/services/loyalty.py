@@ -1,14 +1,16 @@
+import hmac
 import logging
 import re
 import sqlite3
 from datetime import datetime, timedelta
-from typing import Optional, Any
+from typing import Optional, Any, Sequence
 from app.utils import (
     ISTANBUL_TZ,
     hash_token,
     generate_token,
     normalize_phone,
     phone_hash,
+    social_identity_hash,
     format_phone,
     mask_phone,
     mask_phone_for_log,
@@ -25,6 +27,7 @@ from app.services.directus_sync import anonymize_directus_customer, sync_custome
 from app.services import activity, fraud, nfc_sun, stamp_codes
 from app.services import otp as otp_service
 from app.services.otp import OtpContext, OtpRequired
+from app.services.social_auth import SocialIdentity
 logger = logging.getLogger("sadakat")
 
 DEVICE_COOKIE_NAME = "sadakat_device_token"
@@ -44,15 +47,18 @@ class ConsentRequired(Exception):
 # ---------------------------------------------------------------------------
 # ANTI-FRAUD: silinen hesap kayıt defteri (deleted_customers_registry)
 # ---------------------------------------------------------------------------
-def register_deleted_identity(conn: sqlite3.Connection, phone_e164: str, device_hashes: list[str]) -> None:
+def register_deleted_identity(
+    conn: sqlite3.Connection, phone_e164: Optional[str], device_hashes: list[str], social_hashes: Sequence[str] = (),
+) -> None:
     """
-    Hesabını silen kişinin telefon numarasını ve cihaz imzalarını (token hash) kayıt defterine işler.
-    Numara asla düz metin saklanmaz; yalnızca HMAC özeti tutulur.
+    Hesabını silen kişinin telefon numarasını, Google / Apple hesabını ve cihaz imzalarını (token hash) kayıt defterine
+    işler. Numara / hesap asla düz metin saklanmaz; yalnızca HMAC özeti tutulur.
     """
     now_iso = get_istanbul_now_iso()
     keys: list[tuple[str, str]] = []
     if phone_e164 and not phone_e164.startswith("+900000000000"):
         keys.append(("phone", phone_hash(phone_e164)))
+    keys.extend(("social", h) for h in social_hashes if h)
     keys.extend(("device", h) for h in device_hashes if h)
     for key_type, key_hash in keys:
         conn.execute(
@@ -66,14 +72,21 @@ def register_deleted_identity(conn: sqlite3.Connection, phone_e164: str, device_
         )
 
 
-def is_returning_deleted_identity(conn: sqlite3.Connection, phone_e164: str, device_hashes: list[str]) -> bool:
-    """Telefon veya cihaz, daha önce hesabını silmiş birine mi ait?"""
+def is_returning_deleted_identity(
+    conn: sqlite3.Connection, phone_e164: Optional[str], device_hashes: list[str], social_hashes: Sequence[str] = (),
+) -> bool:
+    """Telefon, Google / Apple hesabı veya cihaz, daha önce hesabını silmiş birine mi ait?"""
     hashes = [h for h in device_hashes if h]
     if phone_e164 and conn.execute(
         "SELECT 1 FROM deleted_customers_registry WHERE key_type = 'phone' AND key_hash = ?",
         (phone_hash(phone_e164),),
     ).fetchone():
         return True
+    for h in social_hashes:
+        if h and conn.execute(
+            "SELECT 1 FROM deleted_customers_registry WHERE key_type = 'social' AND key_hash = ?", (h,)
+        ).fetchone():
+            return True
     for h in hashes:
         if conn.execute(
             "SELECT 1 FROM deleted_customers_registry WHERE key_type = 'device' AND key_hash = ?", (h,)
@@ -83,13 +96,14 @@ def is_returning_deleted_identity(conn: sqlite3.Connection, phone_e164: str, dev
 
 
 def apply_returning_user_guard(
-    conn: sqlite3.Connection, customer_id: int, phone_e164: str, device_hashes: list[str]
+    conn: sqlite3.Connection, customer_id: int, phone_e164: Optional[str], device_hashes: list[str],
+    social_hashes: Sequence[str] = (),
 ) -> bool:
     """
-    Hesabını silip yeniden kayıt olan numara/cihaz için: hesap sıfırdan başlar (0 damga) ve
+    Hesabını silip yeniden kayıt olan numara / Google-Apple hesabı / cihaz için: hesap sıfırdan başlar (0 damga) ve
     indirme + bildirim hediyeleri KİLİTLENİR (bir daha verilmez). Kilitlendiyse True döner.
     """
-    if not is_returning_deleted_identity(conn, phone_e164, device_hashes):
+    if not is_returning_deleted_identity(conn, phone_e164, device_hashes, social_hashes):
         return False
     conn.execute(
         "UPDATE customers SET pwa_bonus_claimed = 1, notif_bonus_claimed = 1, is_re_registered = 1 WHERE id = ?", (customer_id,)
@@ -256,7 +270,7 @@ def get_customer_from_cookie(conn: sqlite3.Connection, device_token: Optional[st
     token_hash = hash_token(device_token.strip())
     cursor = conn.cursor()
     cursor.execute("""
-        SELECT c.id, c.phone_e164, c.display_name, c.created_at, c.deleted_at, c.push_opt_in,
+        SELECT c.id, c.phone_e164, c.email, c.display_name, c.created_at, c.deleted_at, c.push_opt_in,
                COALESCE(c.pwa_bonus_claimed, 0) as pwa_bonus_claimed,
                COALESCE(c.notif_bonus_claimed, 0) as notif_bonus_claimed,
                COALESCE(c.marketing_consent, 0) as marketing_consent
@@ -588,6 +602,31 @@ def get_or_create_customer_with_device(
                                      device_token=existing_device_token)
         logger.info("Yeni müşteri #%s kaydedildi.", customer_id)
 
+    return _bind_customer_device(
+        conn, customer_id, display_name, phone_e164, is_fresh_account, now_iso, existing_device_token,
+        push_endpoint, consent, channel, gift,
+    )
+
+
+def _bind_customer_device(
+    conn: sqlite3.Connection,
+    customer_id: int,
+    display_name: str,
+    phone_e164: Optional[str],
+    is_fresh_account: bool,
+    now_iso: str,
+    existing_device_token: Optional[str],
+    push_endpoint: Optional[str],
+    consent: Optional[dict[str, Any]],
+    channel: str,
+    gift: Optional[dict[str, Any]],
+    social_hashes: Sequence[str] = (),
+) -> tuple[int, str, str]:
+    """
+    Tanınan / yeni açılan müşteri için ortak son adım (telefonla ve Google / Apple ile giriş): rıza kaydı, yeni hesapta
+    silinmiş-kimlik kilidi + kayıt hediyesi, cihaz belirtecinin bağlanması. Dönüş: (customer_id, raw_device_token, ad)
+    """
+    cursor = conn.cursor()
     # Onay kutuları işaretlenmişse (yeni veya eski müşteri) rıza kaydını IP/zaman/sürümle sakla
     record_consent(conn, customer_id, consent, source="self")
 
@@ -597,7 +636,8 @@ def get_or_create_customer_with_device(
         gift.update(fresh=is_fresh_account, granted=False, locked=False, reward_unlocked=False, pending=False,
                     device_reuse=False)
     if is_fresh_account:
-        locked = apply_returning_user_guard(conn, customer_id, phone_e164, [prev_token_hash] if prev_token_hash else [])
+        locked = apply_returning_user_guard(conn, customer_id, phone_e164, [prev_token_hash] if prev_token_hash else [],
+                                            social_hashes)
         # ADR-39: aynı telefonda ikinci, üçüncü numara kayıt hediyesi almaz (cihaz başına 1 hediye)
         device_reuse = not locked and _device_already_gifted(conn, prev_token_hash, customer_id)
         result = grant_welcome_gift(conn, customer_id, phone_e164, display_name, now_iso, channel, locked or device_reuse)
@@ -653,6 +693,117 @@ def get_or_create_customer_with_device(
     sync_customer_to_directus(phone_e164, display_name, stamps, rewards)
 
     return customer_id, raw_device_token, display_name
+
+
+EMAIL_REQUIRED_MSG = "Hesabınızın e-posta adresi alınamadı. Lütfen e-posta paylaşımına izin vererek tekrar deneyin."
+
+
+def get_or_create_social_customer(
+    conn: sqlite3.Connection,
+    identity: SocialIdentity,
+    now_iso: Optional[str] = None,
+    existing_device_token: Optional[str] = None,
+    push_endpoint: Optional[str] = None,
+    consent: Optional[dict[str, Any]] = None,
+    channel: str = "uygulama",
+    gift: Optional[dict[str, Any]] = None,
+) -> tuple[int, str, str]:
+    """
+    Google / Apple ile giriş-kayıt (docs/SOCIAL_LOGIN.md). Telefon YOKTUR; kimlik (sağlayıcı, `sub`) çiftidir.
+    Sıra: 1) bu Google/Apple hesabı bağlı bir müşteri, 2) yoksa sağlayıcının DOĞRULADIĞI aynı e-postalı müşteri (ör. önce
+    Google, sonra Apple ile giren aynı kişi; hesap ona bağlanır), 3) yoksa yeni müşteri. Yeni kayıtta telefonla kayıttaki
+    kurallar aynen geçerlidir: Aydınlatma teyidi (ConsentRequired), gerekiyorsa ad-soyad (NameRequired), aynı IP'den seri
+    kayıt sınırı, silinmiş hesabın dönüşünde hediye kilidi. SMS kodu (OTP) istenmez: kimliği sağlayıcı doğrulamıştır.
+    Dönüş: (customer_id, raw_device_token, display_name)
+    """
+    cursor = conn.cursor()
+    if not now_iso:
+        now_iso = get_istanbul_now().isoformat()
+    social_hashes = [social_identity_hash(identity.provider, identity.subject)]
+    full_name = clean_full_name((consent or {}).get("full_name")) or clean_full_name(identity.name)
+
+    customer = cursor.execute(
+        "SELECT c.id, c.display_name, c.email FROM customer_identities i JOIN customers c ON c.id = i.customer_id "
+        "WHERE i.provider = ? AND i.subject = ? AND c.deleted_at IS NULL",
+        (identity.provider, identity.subject),
+    ).fetchone()
+    linked_by_email = False
+    if customer is None and identity.email:
+        customer = cursor.execute(
+            "SELECT id, display_name, email FROM customers WHERE email = ? AND deleted_at IS NULL ORDER BY id LIMIT 1",
+            (identity.email,),
+        ).fetchone()
+        linked_by_email = customer is not None
+
+    is_fresh_account = False
+    if customer:
+        customer_id = customer["id"]
+        display_name = customer["display_name"]
+        if linked_by_email:
+            # Aynı kişinin ikinci sağlayıcısı (silinmiş hesaptan kalmış eski bağ varsa önce kaldırılır)
+            cursor.execute("DELETE FROM customer_identities WHERE provider = ? AND subject = ?",
+                           (identity.provider, identity.subject))
+            cursor.execute(
+                "INSERT INTO customer_identities (customer_id, provider, subject, email, created_at, last_login_at) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (customer_id, identity.provider, identity.subject, identity.email, now_iso, now_iso),
+            )
+            log_audit(conn, f"customer:{customer_id}", "social_identity_linked",
+                      f"Hesaba {identity.provider} ile giriş bağlandı (aynı doğrulanmış e-posta).")
+        else:
+            cursor.execute(
+                "UPDATE customer_identities SET last_login_at = ?, email = COALESCE(?, email) "
+                "WHERE provider = ? AND subject = ?",
+                (now_iso, identity.email, identity.provider, identity.subject),
+            )
+        if identity.email and customer["email"] != identity.email:
+            cursor.execute("UPDATE customers SET email = ? WHERE id = ?", (identity.email, customer_id))
+        # ADR-47: otomatik adlı (userN) hesap girişte gelen ad-soyadı alır; adı olanın adı değişmez
+        if full_name and (not display_name or _DEFAULT_NAME_RE.fullmatch(str(display_name))):
+            display_name = full_name
+            cursor.execute("UPDATE customers SET display_name = ? WHERE id = ?", (display_name, customer_id))
+        if not display_name or not str(display_name).strip():
+            display_name = f"user{customer_id}"
+            cursor.execute("UPDATE customers SET display_name = ? WHERE id = ?", (display_name, customer_id))
+        logger.info("Mevcut müşteri #%s %s ile tanındı.", customer_id, identity.provider)
+    else:
+        if not consent_is_valid(consent):
+            raise ConsentRequired()
+        if not full_name and registration_requires_name(conn):
+            raise NameRequired(NAME_REQUIRED_MSG)
+        if not identity.email:
+            raise RegistrationBlocked(EMAIL_REQUIRED_MSG)
+        new_ip = ((consent or {}).get("ip") or "")[:64]
+        if new_ip and rate_limit_blocked(f"new_account_{new_ip}", NEW_ACCOUNT_IP_LIMIT, NEW_ACCOUNT_IP_WINDOW):
+            log_audit(conn, "system", "new_account_rate_limited", f"Aynı IP'den çok fazla yeni kayıt denemesi ({new_ip}).")
+            raise RegistrationBlocked(TOO_MANY_NEW_ACCOUNTS_MSG)
+        # Silinmiş hesaptan kalmış eski bağ (anonimleştirme normalde siler) yeni hesabı engellemesin
+        cursor.execute("DELETE FROM customer_identities WHERE provider = ? AND subject = ?",
+                       (identity.provider, identity.subject))
+        cursor.execute(
+            "INSERT INTO customers (phone_e164, email, created_at) VALUES (NULL, ?, ?)", (identity.email, now_iso)
+        )
+        customer_id = cursor.lastrowid
+        cursor.execute(
+            "INSERT INTO customer_identities (customer_id, provider, subject, email, created_at, last_login_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (customer_id, identity.provider, identity.subject, identity.email, now_iso, now_iso),
+        )
+        if new_ip:
+            rate_limit_record(f"new_account_{new_ip}")
+        is_fresh_account = True
+        display_name = full_name or f"user{customer_id}"
+        cursor.execute("UPDATE customers SET display_name = ? WHERE id = ?", (display_name, customer_id))
+        # G-16: günlüğe ad / e-posta yazılmaz
+        log_audit(conn, "system", "customer_registered", f"Yeni müşteri #{customer_id} kaydedildi ({identity.provider}).")
+        activity.record_registration(conn, customer_id, channel, ip=(consent or {}).get("ip") or "",
+                                     device_token=existing_device_token)
+        logger.info("Yeni müşteri #%s %s ile kaydedildi.", customer_id, identity.provider)
+
+    return _bind_customer_device(
+        conn, customer_id, display_name, None, is_fresh_account, now_iso, existing_device_token,
+        push_endpoint, consent, channel, gift, social_hashes=social_hashes,
+    )
 
 
 def update_customer_profile(
@@ -1561,7 +1712,7 @@ def get_customer_card_data(conn: sqlite3.Connection, customer_id: int) -> dict[s
 
     cursor.execute(
         """
-        SELECT id, phone_e164, display_name, push_opt_in, created_at,
+        SELECT id, phone_e164, email, display_name, push_opt_in, created_at,
                COALESCE(pwa_bonus_claimed, 0) as pwa_bonus_claimed,
                COALESCE(notif_bonus_claimed, 0) as notif_bonus_claimed,
                COALESCE(marketing_consent, 0) as marketing_consent,
@@ -1608,6 +1759,7 @@ def get_customer_card_data(conn: sqlite3.Connection, customer_id: int) -> dict[s
         "phone_e164": phone_e164,
         "phone_formatted": phone_formatted,
         "formatted_phone": phone_formatted,
+        "email": (cust["email"] if cust else None) or None,
         "push_opt_in": push_opt_in,
         "pwa_bonus_claimed": pwa_bonus_claimed,
         "notif_bonus_claimed": notif_bonus_claimed,
@@ -1692,6 +1844,7 @@ def get_home_data(conn: sqlite3.Connection, device_token: Optional[str]) -> dict
             "phone_e164": card["phone_e164"],
             "phone_formatted": card["phone_formatted"],
             "formatted_phone": card["formatted_phone"],
+            "email": card["email"],
             "current_stamps": card["current_stamps"],
             "stamp_target": card["stamp_target"],
             "usable_rewards_count": card["usable_rewards_count"],
@@ -1718,6 +1871,7 @@ def get_home_data(conn: sqlite3.Connection, device_token: Optional[str]) -> dict
             "phone_e164": None,
             "phone_formatted": None,
             "formatted_phone": None,
+            "email": None,
             "current_stamps": 0,
             "stamp_target": stamp_target,
             "usable_rewards_count": 0,
@@ -1823,7 +1977,35 @@ def lookup_card_by_phone(
         )
     except RegistrationBlocked as e:
         return False, None, str(e)
+    return True, _login_payload(conn, customer_id, display_name, gift, new_device_token), None
 
+
+def login_with_social(
+    conn: sqlite3.Connection,
+    identity: SocialIdentity,
+    existing_device_token: Optional[str] = None,
+    consent: Optional[dict[str, Any]] = None,
+) -> tuple[bool, Optional[dict[str, Any]], Optional[str]]:
+    """
+    Google / Apple ile giriş/kayıt ve kalıcı cihaz bağlama (lookup_card_by_phone ile aynı yanıt biçimi).
+    Yeni müşteri için onay eksikse ConsentRequired fırlatır.
+    """
+    gift: dict[str, Any] = {}
+    try:
+        customer_id, new_device_token, display_name = get_or_create_social_customer(
+            conn, identity, existing_device_token=existing_device_token, consent=consent, gift=gift,
+        )
+    except RegistrationBlocked as e:
+        return False, None, str(e)
+    payload = _login_payload(conn, customer_id, display_name, gift, new_device_token)
+    payload["email"] = identity.email
+    payload["auth_provider"] = identity.provider
+    return True, payload, None
+
+
+def _login_payload(
+    conn: sqlite3.Connection, customer_id: int, display_name: str, gift: dict[str, Any], new_device_token: str,
+) -> dict[str, Any]:
     settings = get_all_settings(conn)
     try:
         stamp_target = int(settings.get("stamp_target", "5"))
@@ -1832,7 +2014,7 @@ def lookup_card_by_phone(
 
     current_stamps, usable_rewards = get_customer_counts(conn, customer_id)
 
-    return True, {
+    return {
         "display_name": display_name,
         "current_stamps": current_stamps,
         "stamp_target": stamp_target,
@@ -1848,7 +2030,7 @@ def lookup_card_by_phone(
             WELCOME_PENDING_MESSAGE if gift.get("pending") else (
                 WELCOME_LOCKED_MESSAGE if gift.get("locked") else "")),
         "_new_device_token": new_device_token,
-    }, None
+    }
 
 
 def check_staff_card(conn: sqlite3.Connection, staff_token: str) -> Optional[sqlite3.Row]:
@@ -1947,23 +2129,48 @@ def confirm_reward_redemption(
     return {"status": "success", "message": "Afiyet olsun! Ödül başarıyla teslim edildi."}
 
 
-def delete_customer_data(
+def _confirm_account_owner(
     conn: sqlite3.Connection,
-    raw_phone: str,
-    device_token: Optional[str]
-) -> tuple[bool, Optional[str]]:
-    """KVKK Verilerimi Sil: Müşteri verilerini anonimleştirir/siler."""
-    try:
-        phone_e164 = normalize_phone(raw_phone)
-    except ValueError as e:
-        return False, str(e)
-
+    raw_phone: Optional[str],
+    raw_email: Optional[str],
+    device_token: Optional[str],
+) -> tuple[Optional[dict[str, Any]], Optional[str]]:
+    """
+    KVKK silme / indirme teyidi: cihaz belirteci müşteriye ait olmalı VE müşteri hesabın kimliğini yazmalı — telefonla
+    kayıtlıysa telefon numarasını, Google / Apple ile kayıtlıysa (telefonsuz) hesabın e-posta adresini.
+    Dönüş: (müşteri, None) ya da (None, hata mesajı).
+    """
+    phone_raw = str(raw_phone or "").strip()
+    email = str(raw_email or "").strip().lower()
+    phone_e164: Optional[str] = None
+    if phone_raw or not email:
+        try:
+            phone_e164 = normalize_phone(phone_raw)
+        except ValueError as e:
+            return None, str(e)
     customer = get_customer_from_cookie(conn, device_token)
     if not customer:
-        return False, "Cihazınız doğrulanamadı."
+        return None, "Cihazınız doğrulanamadı."
+    if customer["phone_e164"]:
+        if customer["phone_e164"] != phone_e164:
+            return None, "Telefon numarası ile cihaz eşleşmedi."
+        return customer, None
+    stored = str(customer["email"] or "")
+    if not email or not stored or not hmac.compare_digest(stored.encode("utf-8"), email.encode("utf-8")):
+        return None, "E-posta adresi ile cihaz eşleşmedi."
+    return customer, None
 
-    if customer["phone_e164"] != phone_e164:
-        return False, "Telefon numarası ile cihaz eşleşmedi."
+
+def delete_customer_data(
+    conn: sqlite3.Connection,
+    raw_phone: Optional[str],
+    device_token: Optional[str],
+    raw_email: Optional[str] = None,
+) -> tuple[bool, Optional[str]]:
+    """KVKK Verilerimi Sil: Müşteri verilerini anonimleştirir/siler (teyit: _confirm_account_owner)."""
+    customer, err = _confirm_account_owner(conn, raw_phone, raw_email, device_token)
+    if not customer:
+        return False, err
 
     anonymize_customer(conn, customer["id"], customer["phone_e164"], actor=f"customer:{customer['id']}",
                        reason="Müşteri veri silme talebi")
@@ -1973,23 +2180,19 @@ def delete_customer_data(
 
 def export_customer_data(
     conn: sqlite3.Connection,
-    raw_phone: str,
+    raw_phone: Optional[str],
     device_token: Optional[str],
+    raw_email: Optional[str] = None,
 ) -> tuple[bool, Optional[dict[str, Any]], Optional[str]]:
     """
     KVKK m.11: ilgili kişinin kendi verisinin kopyası (Verilerimi İndir). Silme ucuyla AYNI doğrulama: cihaz belirteci
-    müşteriye ait olmalı ve telefon numarası eşleşmeli. Yalnızca bu müşterinin kayıtları döner; dahili güvenlik
-    değerlendirmeleri (şüphe puanı/notları), işlem kayıtlarındaki IP/cihaz özetleri ve bildirim anahtarları verilmez.
+    müşteriye ait olmalı ve telefon numarası (Google / Apple hesabında e-posta) eşleşmeli. Yalnızca bu müşterinin
+    kayıtları döner; dahili güvenlik değerlendirmeleri (şüphe puanı/notları), işlem kayıtlarındaki IP/cihaz özetleri ve
+    bildirim anahtarları verilmez.
     """
-    try:
-        phone_e164 = normalize_phone(raw_phone)
-    except ValueError as e:
-        return False, None, str(e)
-    customer = get_customer_from_cookie(conn, device_token)
+    customer, err = _confirm_account_owner(conn, raw_phone, raw_email, device_token)
     if not customer:
-        return False, None, "Cihazınız doğrulanamadı."
-    if customer["phone_e164"] != phone_e164:
-        return False, None, "Telefon numarası ile cihaz eşleşmedi."
+        return False, None, err
 
     cid = customer["id"]
     row = conn.execute("SELECT * FROM customers WHERE id = ?", (cid,)).fetchone()
@@ -2002,9 +2205,14 @@ def export_customer_data(
         "exported_at": get_istanbul_now_iso(),
         "profile": {
             "display_name": row["display_name"],
-            "phone": phone_e164,
+            "phone": row["phone_e164"],
+            "email": row["email"],
             "registered_at": row["created_at"],
         },
+        # Google / Apple ile giriş bağlantıları (hesap kimliği verilmez; yalnızca sağlayıcı ve tarihler)
+        "sign_in_methods": rows(
+            "SELECT provider, created_at, last_login_at FROM customer_identities WHERE customer_id = ? ORDER BY id"
+        ),
         "consents": {
             "privacy_notice_read_at": row["kvkk_read_at"],
             "privacy_notice_version": row["consent_version"],
@@ -2039,7 +2247,7 @@ def export_customer_data(
 def anonymize_customer(
     conn: sqlite3.Connection,
     customer_id: int,
-    phone_e164: str,
+    phone_e164: Optional[str],
     actor: str,
     reason: str,
 ) -> None:
@@ -2053,12 +2261,17 @@ def anonymize_customer(
     device_hashes = [r["token_hash"] for r in cursor.execute(
         "SELECT token_hash FROM devices WHERE customer_id = ?", (customer_id,)
     ).fetchall()]
-    register_deleted_identity(conn, phone_e164, device_hashes)
-    anonymized_phone = f"+900000000000_silindi_{customer_id}"
+    social_hashes = [social_identity_hash(r["provider"], r["subject"]) for r in cursor.execute(
+        "SELECT provider, subject FROM customer_identities WHERE customer_id = ?", (customer_id,)
+    ).fetchall()]
+    register_deleted_identity(conn, phone_e164, device_hashes, social_hashes)
+    # Telefonsuz (Google / Apple) hesapta telefon boş kalır; telefonlu hesapta eski davranış (benzersiz yer tutucu)
+    anonymized_phone = f"+900000000000_silindi_{customer_id}" if phone_e164 else None
+    cursor.execute("DELETE FROM customer_identities WHERE customer_id = ?", (customer_id,))
     cursor.execute(
         """
         UPDATE customers
-        SET phone_e164 = ?, display_name = ?, deleted_at = ?, push_opt_in = 0, push_permission_at = NULL,
+        SET phone_e164 = ?, email = NULL, display_name = ?, deleted_at = ?, push_opt_in = 0, push_permission_at = NULL,
             marketing_consent = 0, marketing_consent_at = NULL, kvkk_read_at = NULL, explicit_consent_at = NULL,
             consent_ip = NULL, consent_version = NULL, consent_source = NULL,
             marketing_consent_version = NULL, marketing_consent_channel = NULL, marketing_consent_ip = NULL,

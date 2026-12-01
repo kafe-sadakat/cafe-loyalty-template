@@ -29,6 +29,7 @@ from app.services.push import notify_customer_after_stamp
 from app.utils import (
     format_phone,
     get_istanbul_now_iso,
+    mask_email,
     mask_phone,
     normalize_phone,
 )
@@ -119,7 +120,7 @@ def customer_view(conn: sqlite3.Connection, row: sqlite3.Row) -> dict[str, Any]:
     settings = get_all_settings(conn)
     stamps, rewards = get_customer_counts(conn, row["id"])
     extra = conn.execute(
-        "SELECT c.created_at, (SELECT MAX(created_at) FROM stamps s WHERE s.customer_id = c.id AND s.voided_at IS NULL) AS last_visit "
+        "SELECT c.created_at, c.email, (SELECT MAX(created_at) FROM stamps s WHERE s.customer_id = c.id AND s.voided_at IS NULL) AS last_visit "
         "FROM customers c WHERE c.id = ?",
         (row["id"],),
     ).fetchone()
@@ -127,7 +128,8 @@ def customer_view(conn: sqlite3.Connection, row: sqlite3.Row) -> dict[str, Any]:
         **bonus_proof(conn, row["id"]),  # kanıt tablosu: bonus durumları + son 5 damga
         "id": row["id"],
         "display_name": (row["display_name"] or f"user{row['id']}"),
-        "masked_phone": mask_phone(row["phone_e164"]),
+        "masked_phone": mask_phone(row["phone_e164"]) if row["phone_e164"] else "",
+        "masked_email": mask_email(extra["email"]) if extra else "",
         "created_at": extra["created_at"] if extra else None,
         "last_visit": extra["last_visit"] if extra else None,
         "current_stamps": stamps,
@@ -163,6 +165,13 @@ def staff_search(conn: sqlite3.Connection, query: str, staff_name: str, ip: str,
             "AND phone_e164 LIKE ? ESCAPE '\\' ORDER BY id DESC LIMIT 5",
             (f"%{like_escape(digits)}%",),
         ).fetchall()
+    elif "@" in q:
+        # Google / Apple ile kayıtlı (telefonsuz) müşteri: e-posta adresinin başıyla aranır
+        rows = conn.execute(
+            "SELECT id, phone_e164, display_name FROM customers WHERE deleted_at IS NULL "
+            "AND email LIKE ? ESCAPE '\\' ORDER BY id DESC LIMIT 5",
+            (f"{like_escape(q.lower())}%",),
+        ).fetchall()
     else:
         needle = q.lower()
         rows = conn.execute(
@@ -172,7 +181,8 @@ def staff_search(conn: sqlite3.Connection, query: str, staff_name: str, ip: str,
             (needle, f"{like_escape(needle)}%", needle),
         ).fetchall()
     if not rows:
-        return {"status": "not_found", "message": "Bu telefon numarası / kullanıcı adı ile kayıtlı müşteri bulunamadı."}
+        return {"status": "not_found",
+                "message": "Bu telefon numarası / kullanıcı adı / e-posta ile kayıtlı müşteri bulunamadı."}
     customers = [customer_view(conn, r) for r in rows]
     log_staff_action(
         conn, staff_name, "customer_search", rows[0]["id"] if len(rows) == 1 else None,

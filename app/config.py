@@ -204,6 +204,33 @@ def is_push_enabled() -> bool:
     return bool(cfg["public_key"] and cfg["private_key"])
 
 
+# --- Google / Apple ile giriş (docs/SOCIAL_LOGIN.md) ----------------------------------------------------------------------
+# Müşteri uygulaması Google / Apple'dan aldığı kimlik belirtecini (ID token) yollar; sunucu imzayı sağlayıcının açık
+# anahtarlarıyla ve `aud` alanını aşağıdaki listeyle doğrular. Liste boşsa o sağlayıcıyla giriş KAPALIDIR.
+# Bunlar gizli değildir (istemci kimlikleri uygulamanın içinde de bulunur), ama kuruluma özeldir: varsayılan YOKTUR.
+#   GOOGLE_CLIENT_IDS: Google Cloud'daki "Web uygulaması" OAuth istemci kimliği (mobil uygulamanın webClientId'si; Android
+#                      ve iOS belirteçlerinin `aud`u budur). Birden fazlaysa virgülle.
+#   APPLE_CLIENT_IDS : iOS paket kimliği (ör. app.puv.mobile); web için Services ID eklenebilir. Virgülle.
+SOCIAL_PROVIDERS = ("google", "apple")
+
+
+def _csv_env(name: str) -> tuple[str, ...]:
+    return tuple(v.strip() for v in os.getenv(name, "").split(",") if v.strip())
+
+
+def get_social_client_ids(provider: str) -> tuple[str, ...]:
+    """Sağlayıcının kabul edilen `aud` değerleri (her çağrıda ortamdan okunur; boş = sağlayıcı kapalı)."""
+    if provider == "google":
+        return _csv_env("GOOGLE_CLIENT_IDS")
+    if provider == "apple":
+        return _csv_env("APPLE_CLIENT_IDS")
+    return ()
+
+
+def enabled_social_providers() -> list[str]:
+    return [p for p in SOCIAL_PROVIDERS if get_social_client_ids(p)]
+
+
 # --- Tek kullanımlık SMS kodu (OTP) — yeni cihaz doğrulaması (docs/OTP.md) ---------------------------------------------
 # OTP_MODE=off (VARSAYILAN): davranış bu özellikten önceki gibidir (geriye dönük uyumluluk: güncellemeyi çeken kurulumda
 # müşteri dışarıda kalmaz). OTP_MODE=new_device: KAYITLI bir numara, o müşteriye bağlı OLMAYAN bir cihazdan girilirse

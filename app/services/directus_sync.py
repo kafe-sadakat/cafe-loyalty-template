@@ -265,7 +265,8 @@ def sync_customer_to_directus(
     claim_reason: Optional[str] = None,
 ) -> None:
     """Müşteri, profil adı ve damga/ödül bilgisini PostgreSQL Directus veritabanına senkronize eder."""
-    if not _is_sync_enabled():
+    # Directus kopyası telefon anahtarlıdır: Google / Apple ile kayıtlı (telefonsuz) müşteri eşitlenmez
+    if not _is_sync_enabled() or not phone_e164:
         return
     final_code = add_stamp_code or (claim_code if record_claim else None)
     final_reason = stamp_reason or claim_reason
