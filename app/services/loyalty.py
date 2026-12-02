@@ -501,6 +501,7 @@ def get_or_create_customer_with_device(
     eksikse ConsentRequired fırlatılır ve hiçbir kayıt oluşturulmaz.
     `otp` (yalnızca müşteri giriş uçları geçer): OTP_MODE=new_device iken KAYITLI müşterinin numarası ona bağlı olmayan
     bir cihazdan girilirse, hiçbir değişiklik yapılmadan OtpRequired fırlatılır (docs/OTP.md); kod doğruysa akış aynen sürer.
+    OTP_MODE=always iken buna ek olarak YENİ kayıt da numara doğrulanmadan oluşturulmaz (gate_new_registration).
     Dönüş: (customer_id, raw_device_token, display_name)
     """
     cursor = conn.cursor()
@@ -533,6 +534,9 @@ def get_or_create_customer_with_device(
         full_name = clean_full_name((consent or {}).get("full_name"))
         if customer["deleted_at"] and not full_name and registration_requires_name(conn):
             raise NameRequired(NAME_REQUIRED_MSG)
+        if customer["deleted_at"]:
+            # OTP_MODE=always: geri dönen (silinmiş) hesap yeni kayıt sayılır → numara SMS koduyla doğrulanır
+            otp_service.gate_new_registration(conn, phone_e164, otp)
         # ADR-47: otomatik adlı (userN) ya da silinmişken dönen hesap girişte yazdığı ad-soyadı alır; adı olanın adı değişmez
         if full_name and (customer["deleted_at"] or not display_name or _DEFAULT_NAME_RE.fullmatch(str(display_name))):
             display_name = full_name
@@ -565,6 +569,9 @@ def get_or_create_customer_with_device(
         if new_ip and rate_limit_blocked(f"new_account_{new_ip}", NEW_ACCOUNT_IP_LIMIT, NEW_ACCOUNT_IP_WINDOW):
             log_audit(conn, "system", "new_account_rate_limited", f"Aynı IP'den çok fazla yeni kayıt denemesi ({new_ip}).")
             raise RegistrationBlocked(TOO_MANY_NEW_ACCOUNTS_MSG)
+        # OTP_MODE=always: numara SMS koduyla doğrulanmadan müşteri OLUŞTURULMAZ (rıza / ad denetiminden sonra:
+        # eksik formda boşuna SMS gitmesin)
+        otp_service.gate_new_registration(conn, phone_e164, otp)
         cursor.execute(
             "INSERT INTO customers (phone_e164, created_at) VALUES (?, ?)",
             (phone_e164, now_iso)

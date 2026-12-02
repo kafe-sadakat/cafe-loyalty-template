@@ -208,9 +208,11 @@ def is_push_enabled() -> bool:
 # OTP_MODE=off (VARSAYILAN): davranış bu özellikten önceki gibidir (geriye dönük uyumluluk: güncellemeyi çeken kurulumda
 # müşteri dışarıda kalmaz). OTP_MODE=new_device: KAYITLI bir numara, o müşteriye bağlı OLMAYAN bir cihazdan girilirse
 # numaraya SMS kodu gider; kod doğrulanmadan cihaz bağlanmaz. Yeni kayıt ve zaten bağlı cihaz kod istemez.
+# OTP_MODE=always: new_device kuralına EK OLARAK yeni kayıt (ve silinmiş hesabın geri dönüşü) da numara SMS koduyla
+# doğrulanmadan oluşturulmaz. Zaten bağlı cihaz yine kod istemez; kasiyer/müdür panelinden eklenen müşteri istemez.
 # Değerler her çağrıda ortamdan okunur (testler ve canlı ayar değişikliği için); açılışta validate_otp_config() denetler.
 # off kipinde diğer OTP değişkenleri HİÇ okunmaz (bozuk bir değer de açılışı engellemez).
-OTP_MODES = ("off", "new_device")
+OTP_MODES = ("off", "new_device", "always")
 OTP_PROVIDERS = ("console", "sms_gate")
 
 # (ortam değişkeni, varsayılan, en az, en çok) — sınır dışı değerde uygulama AÇILMAZ (yanlış ayar sessizce güvenliği
@@ -241,7 +243,7 @@ def _env_int(name: str, default: int, minimum: int = 1, maximum: Optional[int] =
 
 
 def get_otp_mode() -> str:
-    """'off' | 'new_device' (geçersiz değer olduğu gibi döner; validate_otp_config açılışta reddeder)."""
+    """'off' | 'new_device' | 'always' (geçersiz değer olduğu gibi döner; validate_otp_config açılışta reddeder)."""
     return (os.getenv("OTP_MODE", "").strip().lower() or "off")
 
 
@@ -297,7 +299,7 @@ def validate_otp_config() -> None:
     """
     mode = get_otp_mode()
     if mode not in OTP_MODES:
-        raise RuntimeError(f"OTP_MODE geçersiz: {mode!r}. Geçerli değerler: off (varsayılan) | new_device.")
+        raise RuntimeError(f"OTP_MODE geçersiz: {mode!r}. Geçerli değerler: off (varsayılan) | new_device | always.")
     if mode == "off":
         return
     cfg = get_otp_settings()   # sayısal ayarlar bozuk / sınır dışıysa burada RuntimeError
@@ -309,7 +311,7 @@ def validate_otp_config() -> None:
     provider = cfg["provider"]
     if not provider:
         raise RuntimeError(
-            "OTP_MODE=new_device için OTP_PROVIDER tanımlı değil! SMS kodu gönderilemeyeceği için uygulama başlatılmıyor. "
+            f"OTP_MODE={mode} için OTP_PROVIDER tanımlı değil! SMS kodu gönderilemeyeceği için uygulama başlatılmıyor. "
             "OTP_PROVIDER=sms_gate (gerçek SMS) ya da yalnızca geliştirmede OTP_PROVIDER=console yazın."
         )
     if provider not in OTP_PROVIDERS:

@@ -79,8 +79,8 @@ Tüm marka, güvenlik ve uygulama adresi ayarları `.env.example` içindeki değ
 | `APP_PORT` | Docker host port eşlemesi | `8000` |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | Web Push bildirim anahtarları | `python -m app.vapid_gen` |
 | `VAPID_SUBJECT` | Web Push iletişim adresi | `mailto:admin@example.com` |
-| `OTP_MODE` | Yeni cihaz SMS doğrulaması: `off` (kod istenmez) ya da `new_device` (kayıtlı numara yeni cihazdan girilince SMS kodu). Ayrıntı: [`docs/OTP.md`](docs/OTP.md) | `off` |
-| `OTP_PROVIDER` | SMS sağlayıcısı: `sms_gate` (kafenin Android telefonu) ya da yalnızca geliştirmede `console`. `new_device` kipinde boşsa uygulama açılmaz | *(boş)* |
+| `OTP_MODE` | SMS doğrulaması: `off` (kod istenmez), `new_device` (kayıtlı numara yeni cihazdan girilince SMS kodu) ya da `always` (buna ek olarak yeni kayıt da SMS koduyla doğrulanır). Ayrıntı: [`docs/OTP.md`](docs/OTP.md) | `off` |
+| `OTP_PROVIDER` | SMS sağlayıcısı: `sms_gate` (kafenin Android telefonu) ya da yalnızca geliştirmede `console`. `new_device` / `always` kipinde boşsa uygulama açılmaz | *(boş)* |
 | `OTP_ALLOW_CONSOLE` | `console` sağlayıcısına açık izin (`1`); yoksa `console` ile uygulama açılmaz | *(boş)* |
 | `SMS_GATE_URL` | SMSGate adresi: yerel kip `http://<telefon-ip>:8080`, bulut `https://api.sms-gate.app` (varsayılan yok). `https://` zorunlu; `http://` yalnızca yerel ağ / Tailscale adreslerinde | *(boş)* |
 | `SMS_GATE_USERNAME` / `SMS_GATE_PASSWORD` | SMSGate uygulamasında görünen kullanıcı adı / parola (HTTP Basic) | *(boş)* |

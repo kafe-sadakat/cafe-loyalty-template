@@ -5,13 +5,16 @@ telefonundan giriş yapıp karta (damgalara, ödüllere) erişebilir. OTP bu aç
 henüz bağlı olmayan bir cihazdan girildiğinde** numaraya 6 haneli bir SMS kodu gider; kod yazılmadan cihaz karta
 bağlanmaz.
 
-- **Yeni kayıt** → kod istenmez (numara zaten kimsenin değil).
+- **Yeni kayıt** → `new_device` kipinde kod istenmez; **`always` kipinde SMS kodu istenir** ve kod doğrulanmadan müşteri
+  oluşturulmaz (ad-soyad + telefon + kod ile kayıt). Silinmiş hesabın geri dönüşü de yeni kayıt sayılır.
 - **Zaten bağlı cihaz** → kod istenmez (müşterinin her gün kullandığı telefon).
 - **Kayıtlı numara + yeni/başka cihaz** → SMS kodu istenir.
 
 Varsayılan kip `OTP_MODE=off`'tur: bu güncellemeyi çeken kurulumlarda davranış değişmez, hiçbir müşteri dışarıda kalmaz.
 `off` kipinde diğer OTP değişkenleri **hiç okunmaz** (bozuk / eksik bir değer açılışı da engellemez). SMS gönderimi hazır
-olduğunda `OTP_MODE=new_device` yapılır.
+olduğunda `OTP_MODE=new_device` (yalnız yeni cihaz) ya da `OTP_MODE=always` (yeni kayıt + yeni cihaz) yapılır. `always`
+kipinde `otp_required` metni nötrdür: yeni ve kayıtlı numara aynı yanıtı alır (numaranın kayıtlı olduğu ele verilmez).
+Kasiyer / müdür panelinden eklenen müşteri her kipte kod istemez.
 
 ---
 
@@ -108,7 +111,7 @@ kullanmayın: günlüğü gören herkes kodu görür.
 
 | Değişken | Açıklama | Varsayılan | İzin verilen |
 |---|---|---|---|
-| `OTP_MODE` | `off` \| `new_device` | `off` | — |
+| `OTP_MODE` | `off` \| `new_device` \| `always` | `off` | — |
 | `OTP_PROVIDER` | `sms_gate` \| `console` | *(boş)* | — |
 | `OTP_ALLOW_CONSOLE` | `console` sağlayıcısına açık izin (yalnızca geliştirme) | *(boş)* | `1` |
 | `SMS_GATE_URL` | SMSGate adresi (yukarıya bakın; varsayılan adres yoktur) | *(boş)* | `https://…`; `http://` yalnızca yerel ağ |
@@ -120,7 +123,7 @@ kullanmayın: günlüğü gören herkes kodu görür.
 | `OTP_GLOBAL_HOURLY_LIMIT` | İşletme genelinde son bir saatte gönderilebilecek en fazla SMS | `30` | 1 – 1000 |
 | `OTP_GLOBAL_DAILY_LIMIT` | İşletme genelinde günde (İstanbul saati) gönderilebilecek en fazla SMS | `200` | 1 – 10000 |
 
-**Açılış denetimi (`OTP_MODE=new_device`):** aşağıdakilerden biri varsa uygulama **açılmaz** ve Türkçe bir hata yazar
+**Açılış denetimi (`OTP_MODE=new_device` / `always`):** aşağıdakilerden biri varsa uygulama **açılmaz** ve Türkçe bir hata yazar
 (müşteriler sessizce kod alamaz / güvenlik sessizce zayıflamış hâle gelmesin diye):
 
 - `OTP_PROVIDER` boş / tanımsız / bilinmeyen; `console` iken `OTP_ALLOW_CONSOLE=1` yok;
@@ -252,7 +255,7 @@ denediyse) ve **kasadaysa**:
 
 İşlem numaranın açık challenge'larındaki tüm hatalı deneme sayaçlarını (tüm IP'ler) ve bugünkü numara başı SMS sayacını
 sıfırlar. Kod **değişmez**: müşteri telefonuna gelmiş SMS kodunu yazabilir ya da yeni kod isteyebilir. İşletme geneli SMS
-sınırları sıfırlanmaz. Düğme yalnızca `OTP_MODE=new_device` iken görünür. Her sıfırlama denetim günlüğüne
+sınırları sıfırlanmaz. Düğme yalnızca `OTP_MODE=new_device` / `always` iken görünür. Her sıfırlama denetim günlüğüne
 (`otp_reset`, işlemi yapan) ve personel işlem günlüğüne yazılır. Yalnızca müşteri yanınızdayken ve numaranın ona ait
 olduğundan emin olduğunuzda yapın.
 
