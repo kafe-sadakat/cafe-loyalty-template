@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 import sqlite3
 from contextlib import contextmanager
 from typing import Generator, Any
@@ -580,9 +581,62 @@ def reconfirm_bundled_marketing_consents(conn: sqlite3.Connection) -> dict[str, 
     return counts
 
 
+_NOT_NULL_PHONE_RE = re.compile(r"(\bphone(?:_e164)?\b[^,()]*?)\s+NOT\s+NULL", re.IGNORECASE)
+
+
+def _make_customer_phone_nullable(db_path: Any = None) -> None:
+    """
+    Google / Apple ile kayıt olan müşterinin telefonu yoktur: eski kurulumlarda `customers.phone_e164` (ve çok eski
+    `phone`) sütunundaki NOT NULL kısıtı kaldırılır. SQLite kısıt kaldıramadığı için tablo yeniden kurulur (sqlite.org
+    "ALTER TABLE" 12 adımlık yöntem). Yabancı anahtar denetimi KAPALI ayrı bir bağlantıda yapılır: açıkken DROP TABLE,
+    customers'a bağlı tablolarda ON DELETE CASCADE ile satır silerdi. Satırlar, sütun sırası ve id'ler aynen korunur.
+    """
+    if db_path is None:
+        import app.config
+        db_path = app.config.DB_PATH
+    conn = sqlite3.connect(db_path, timeout=10.0)
+    conn.isolation_level = None   # BEGIN / COMMIT elle
+    try:
+        row = conn.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'customers'").fetchone()
+        if not row or not row[0]:
+            return
+        cols = conn.execute("PRAGMA table_info(customers)").fetchall()
+        if not any(c[1] in ("phone_e164", "phone") and c[3] for c in cols):
+            return
+        new_sql = _NOT_NULL_PHONE_RE.sub(r"\1", row[0])
+        new_sql = re.sub(r"^\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?\"?customers\"?",
+                         "CREATE TABLE customers_rebuild", new_sql, count=1, flags=re.IGNORECASE)
+        if "customers_rebuild" not in new_sql or _NOT_NULL_PHONE_RE.search(new_sql):
+            raise RuntimeError("customers tablosu telefonsuz kayda geçirilemedi (beklenmeyen şema).")
+        indexes = [r[0] for r in conn.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'customers' AND sql IS NOT NULL"
+        ).fetchall()]
+        conn.execute("PRAGMA foreign_keys = OFF")
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            conn.execute("DROP TABLE IF EXISTS customers_rebuild")
+            conn.execute(new_sql)
+            conn.execute("INSERT INTO customers_rebuild SELECT * FROM customers")
+            conn.execute("DROP TABLE customers")
+            conn.execute("ALTER TABLE customers_rebuild RENAME TO customers")
+            for sql in indexes:
+                conn.execute(sql)
+            problems = conn.execute("PRAGMA foreign_key_check").fetchall()
+            if problems:
+                raise RuntimeError(f"customers yeniden kurulumu yabancı anahtar sorunu buldu: {problems[:3]}")
+            conn.execute("COMMIT")
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+        logging.getLogger("sadakat").info("customers.phone_e164 artık boş olabilir (Google / Apple ile kayıt).")
+    finally:
+        conn.close()
+
+
 def init_db(db_path: Any = None) -> None:
     """Veritabanı tablolarını, otomatik şema migration'larını ve varsayılan ayarları oluşturur."""
     now_iso = get_istanbul_now_iso()
+    _make_customer_phone_nullable(db_path)
     with get_db(immediate=True, db_path=db_path) as conn:
         cursor = conn.cursor()
 
@@ -602,7 +656,7 @@ def init_db(db_path: Any = None) -> None:
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS customers (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                phone_e164 TEXT UNIQUE NOT NULL,
+                phone_e164 TEXT UNIQUE,
                 display_name TEXT NULL,
                 created_at TEXT NOT NULL,
                 deleted_at TEXT NULL,
@@ -613,6 +667,9 @@ def init_db(db_path: Any = None) -> None:
         """)
         cust_cols = _ensure_columns(cursor, "customers", [
             ("phone_e164", "TEXT"),
+            # Google / Apple ile giriş (docs/SOCIAL_LOGIN.md): sağlayıcının doğruladığı e-posta (küçük harf). Telefonsuz
+            # hesapta KVKK silme / indirme teyidi bununla yapılır.
+            ("email", "TEXT NULL"),
             ("display_name", "TEXT NULL"),
             ("created_at", f"TEXT NOT NULL DEFAULT '{now_iso}'"),
             ("deleted_at", "TEXT NULL"),
@@ -986,6 +1043,43 @@ def init_db(db_path: Any = None) -> None:
         # YALNIZCA geri döndürülemez özet (hash) olarak saklanır. Aynı numara/cihazla tekrar kayıt olunursa
         # hesap sıfırdan, bonussuz (0 damga) başlar; hoş geldin / indirme / bildirim hediyesi bir daha verilmez.
         cursor.execute("""
+            CREATE TABLE IF NOT EXISTS customer_identities (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+                provider TEXT NOT NULL,
+                subject TEXT NOT NULL,
+                email TEXT NULL,
+                created_at TEXT NOT NULL,
+                last_login_at TEXT NULL,
+                UNIQUE (provider, subject)
+            );
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_customer_identities_customer ON customer_identities (customer_id);")
+        # Telefonla girişte 4 haneli PIN (SMS'siz hesap koruması, docs/PIN.md): PIN yalnızca tuzlu + anahtarlı PBKDF2
+        # özeti olarak tutulur. reset_until: kasada sıfırlamadan sonra yeni PIN belirleme penceresi.
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS customer_pins (
+                customer_id INTEGER PRIMARY KEY REFERENCES customers(id) ON DELETE CASCADE,
+                pin_hash TEXT NULL,
+                failed_count INTEGER NOT NULL DEFAULT 0,
+                locked_until TEXT NULL,
+                reset_until TEXT NULL,
+                updated_at TEXT NOT NULL
+            );
+        """)
+        # Google / Apple girişi için tek kullanımlık nonce (docs/SOCIAL_LOGIN.md §Nonce): belirteç bu sunucunun verdiği
+        # nonce'u taşımalı; başka işletme sunucusunda ya da ikinci kez kullanılamaz. Yalnız özet saklanır.
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS social_nonces (
+                nonce_hash TEXT PRIMARY KEY,
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                used_at TEXT NULL
+            );
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_social_nonces_expires ON social_nonces (expires_at);")
+
+        cursor.execute("""
             CREATE TABLE IF NOT EXISTS deleted_customers_registry (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 key_type TEXT NOT NULL,
@@ -1277,6 +1371,7 @@ def init_db(db_path: Any = None) -> None:
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_incidents_status ON security_incidents (status, detected_at);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_staff_audit_at ON staff_audit_logs (at);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_customers_phone ON customers (phone_e164);")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_customers_email ON customers (email);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_devices_hash ON devices (token_hash);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_claims_token ON claims (token);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_stamps_customer ON stamps (customer_id, voided_at);")

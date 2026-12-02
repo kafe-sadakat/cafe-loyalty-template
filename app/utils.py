@@ -59,6 +59,14 @@ def mask_phone(phone_e164: str) -> str:
     return f"{phone_e164[:6]} *** ** {phone_e164[-2:]}"
 
 
+def mask_email(email: Optional[str]) -> str:
+    """E-postayı kasada gösterim için maskeler: ayse.yilmaz@example.com -> ay***@example.com"""
+    if not email or "@" not in email:
+        return ""
+    local, _, domain = email.partition("@")
+    return f"{local[:2]}***@{domain}"
+
+
 def mask_phone_for_log(raw_phone: Optional[str]) -> str:
     """
     Log kayıtları için telefon numarasını (geçersiz/kısa girişler dahil) güvenle maskeler.
@@ -98,6 +106,15 @@ def phone_hash(phone_e164: str) -> str:
     if not phone_e164:
         return ""
     return hmac.new(SECRET_KEY.encode("utf-8"), f"phone:{phone_e164}".encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def social_identity_hash(provider: str, subject: str) -> str:
+    """Google / Apple hesabının (sağlayıcı + `sub`) anahtarlı özeti — silinen hesap kayıt defteri için (phone_hash gibi)."""
+    if not provider or not subject:
+        return ""
+    return hmac.new(
+        SECRET_KEY.encode("utf-8"), f"social:{provider}:{subject}".encode("utf-8"), hashlib.sha256
+    ).hexdigest()
 
 
 def generate_token(nbytes: int = 24) -> str:

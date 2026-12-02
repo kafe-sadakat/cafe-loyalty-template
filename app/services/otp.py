@@ -82,16 +82,21 @@ SMS_TEXT = "{business} doğrulama kodunuz: {code}. Bu kodu kimseyle paylaşmayı
 
 @dataclass
 class OtpContext:
-    """İstemcinin gönderdiği OTP alanları + IP. Yalnızca dört müşteri giriş ucu bu bağlamı geçer (panel kayıtları geçmez)."""
+    """
+    İstemcinin gönderdiği doğrulama alanları + IP: SMS kodu (OTP) ve SMS'siz kipte hesap PIN'i (app/services/pin.py).
+    Yalnızca dört müşteri giriş ucu bu bağlamı geçer (kasiyer / müdür paneli kayıtları geçmez → kod da PIN de istenmez).
+    """
     challenge_id: Optional[str] = None
     code: Optional[str] = None
     ip: str = ""
+    pin: Optional[str] = None
 
     @classmethod
-    def from_request(cls, challenge_id: Any, code: Any, ip: str) -> "OtpContext":
+    def from_request(cls, challenge_id: Any, code: Any, ip: str, pin: Any = None) -> "OtpContext":
         cid = str(challenge_id).strip()[:128] if isinstance(challenge_id, str) and challenge_id.strip() else None
         raw = str(code).strip()[:32] if isinstance(code, str) and code.strip() else None
-        return cls(challenge_id=cid, code=raw, ip=(ip or "")[:64])
+        raw_pin = pin.strip()[:12] if isinstance(pin, str) and pin.strip() else None
+        return cls(challenge_id=cid, code=raw, ip=(ip or "")[:64], pin=raw_pin)
 
 
 class OtpRequired(Exception):

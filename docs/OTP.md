@@ -5,6 +5,9 @@ telefonundan giriş yapıp karta (damgalara, ödüllere) erişebilir. OTP bu aç
 henüz bağlı olmayan bir cihazdan girildiğinde** numaraya 6 haneli bir SMS kodu gider; kod yazılmadan cihaz karta
 bağlanmaz.
 
+> SMS göndermek istemeyen kurulum için aynı açığı **4 haneli PIN** kapatır (`OTP_MODE=off` + `PIN_MODE=auto`,
+> varsayılan) → [PIN.md](PIN.md). SMS açıkken PIN kendiliğinden devre dışıdır.
+
 - **Yeni kayıt** → `new_device` kipinde kod istenmez; **`always` kipinde SMS kodu istenir** ve kod doğrulanmadan müşteri
   oluşturulmaz (ad-soyad + telefon + kod ile kayıt). Silinmiş hesabın geri dönüşü de yeni kayıt sayılır.
 - **Zaten bağlı cihaz** → kod istenmez (müşterinin her gün kullandığı telefon).

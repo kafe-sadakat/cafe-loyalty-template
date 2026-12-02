@@ -204,6 +204,55 @@ def is_push_enabled() -> bool:
     return bool(cfg["public_key"] and cfg["private_key"])
 
 
+# --- Google / Apple ile giriş (docs/SOCIAL_LOGIN.md) ----------------------------------------------------------------------
+# Müşteri uygulaması Google / Apple'dan aldığı kimlik belirtecini (ID token) yollar; sunucu imzayı sağlayıcının açık
+# anahtarlarıyla ve `aud` alanını aşağıdaki listeyle doğrular. Liste boşsa o sağlayıcıyla giriş KAPALIDIR.
+# Bunlar gizli değildir (istemci kimlikleri uygulamanın içinde de bulunur), ama kuruluma özeldir: varsayılan YOKTUR.
+#   GOOGLE_CLIENT_IDS: Google Cloud'daki "Web uygulaması" OAuth istemci kimliği (mobil uygulamanın webClientId'si; Android
+#                      ve iOS belirteçlerinin `aud`u budur). Birden fazlaysa virgülle.
+#   APPLE_CLIENT_IDS : iOS paket kimliği (ör. app.muhrum.mobile); web için Services ID eklenebilir. Virgülle.
+SOCIAL_PROVIDERS = ("google", "apple")
+
+
+def _csv_env(name: str) -> tuple[str, ...]:
+    return tuple(v.strip() for v in os.getenv(name, "").split(",") if v.strip())
+
+
+def get_social_client_ids(provider: str) -> tuple[str, ...]:
+    """Sağlayıcının kabul edilen `aud` değerleri (her çağrıda ortamdan okunur; boş = sağlayıcı kapalı)."""
+    if provider == "google":
+        return _csv_env("GOOGLE_CLIENT_IDS")
+    if provider == "apple":
+        return _csv_env("APPLE_CLIENT_IDS")
+    return ()
+
+
+def enabled_social_providers() -> list[str]:
+    return [p for p in SOCIAL_PROVIDERS if get_social_client_ids(p)]
+
+
+def social_nonce_required() -> bool:
+    """
+    SOCIAL_NONCE_REQUIRED=1 (varsayılan): Google / Apple belirteci bu sunucunun az önce verdiği tek kullanımlık `nonce`u
+    taşımalıdır (docs/SOCIAL_LOGIN.md §Nonce). Böylece bir işletme sunucusuna gönderilen belirteç başka bir sunucuda ya da
+    aynı sunucuda ikinci kez kullanılamaz. 0 yalnızca nonce desteklemeyen eski istemciler için geçici kaçış yoludur.
+    """
+    return os.getenv("SOCIAL_NONCE_REQUIRED", "1").strip().lower() not in ("0", "false", "no", "off")
+
+
+# --- Telefonla girişte PIN (SMS'siz hesap koruması, docs/PIN.md) --------------------------------------------------------
+# PIN_MODE=auto (VARSAYILAN): SMS doğrulaması kapalıyken (OTP_MODE=off) PIN zorunlu; SMS açıkken PIN istenmez (numarayı
+# SMS doğrular, iki adım gereksiz). required: her zaman PIN. off: PIN yok (numarayı bilen hesaba girer — önerilmez).
+PIN_MODES = ("auto", "required", "off")
+
+
+def get_pin_mode() -> str:
+    """'auto' | 'required' | 'off'. Geçersiz değer açılışta reddedilir (validate_otp_config); çalışırken güvenli tarafta
+    kalınır (PIN zorunlu)."""
+    mode = os.getenv("PIN_MODE", "").strip().lower() or "auto"
+    return mode if mode in PIN_MODES else "required"
+
+
 # --- Tek kullanımlık SMS kodu (OTP) — yeni cihaz doğrulaması (docs/OTP.md) ---------------------------------------------
 # OTP_MODE=off (VARSAYILAN): davranış bu özellikten önceki gibidir (geriye dönük uyumluluk: güncellemeyi çeken kurulumda
 # müşteri dışarıda kalmaz). OTP_MODE=new_device: KAYITLI bir numara, o müşteriye bağlı OLMAYAN bir cihazdan girilirse
@@ -297,6 +346,9 @@ def validate_otp_config() -> None:
     OTP değişkeni okunmaz (davranış tamamen eskisi gibidir). new_device kipinde sağlayıcı eksik/yanlışsa ya da sayısal
     ayarlar sınır dışındaysa müşteriler sessizce kod alamaz / güvenlik zayıflamış hâle gelmesin diye hemen durulur.
     """
+    pin_mode = os.getenv("PIN_MODE", "").strip().lower() or "auto"
+    if pin_mode not in PIN_MODES:
+        raise RuntimeError(f"PIN_MODE geçersiz: {pin_mode!r}. Geçerli değerler: auto (varsayılan) | required | off.")
     mode = get_otp_mode()
     if mode not in OTP_MODES:
         raise RuntimeError(f"OTP_MODE geçersiz: {mode!r}. Geçerli değerler: off (varsayılan) | new_device | always.")

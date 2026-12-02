@@ -19,6 +19,7 @@ from app.config import DEFAULT_BUSINESS_NAME, PUBLIC_BASE_URL, is_push_enabled, 
 from app.db import get_all_settings, get_db, get_kvkk_text, get_setting, log_audit, set_setting
 from app.services import activity, nfc_sun, qr_displays, reports, stamp_codes, student_verification
 from app.services import otp as otp_service
+from app.services import pin as pin_service
 from app.services import security
 from app.services.admin import (
     admin_add_stamp,
@@ -306,10 +307,12 @@ def customers(search: Optional[str] = None):
     with get_db() as conn:
         rows = get_all_customers_admin(conn, search=search)
     otp_on = otp_service.is_enabled()
+    pin_on = pin_service.is_enabled()
     for row in rows:
         if isinstance(row, dict):
             row["otp_enabled"] = otp_on   # "Doğrulama kilidini sıfırla" düğmesi yalnızca SMS doğrulaması açıkken
-    return {"status": "success", "customers": rows, "otp_enabled": otp_on}
+            row["pin_enabled"] = bool(pin_on and row.get("phone_e164"))   # "PIN'i sıfırla" (docs/PIN.md)
+    return {"status": "success", "customers": rows, "otp_enabled": otp_on, "pin_enabled": pin_on}
 
 
 @router.post("/customers/create")
@@ -367,6 +370,30 @@ def customer_redeem(customer_id: int, request: Request):
             auth.client_ip(request),
         )
         return {"status": "success", "message": "Ödül kullandırıldı.", "customer": customer}
+
+
+@router.post("/customers/{customer_id}/pin-reset")
+def customer_pin_reset(customer_id: int, request: Request):
+    """
+    "PIN'i sıfırla" (docs/PIN.md): müşteri yanındayken (kimliği görülerek) PIN'i silinir; müşteri 15 dakika içinde
+    telefonundan numarasını girip yeni PIN belirler. Denetim ve personel işlem günlüğüne yazılır.
+    """
+    if not pin_service.is_enabled():
+        return {"status": "error", "message": "PIN bu kurulumda kullanılmıyor (SMS doğrulaması açık ya da PIN_MODE=off)."}
+    with get_db(immediate=True) as conn:
+        row = conn.execute(
+            "SELECT id, phone_e164 FROM customers WHERE id = ? AND deleted_at IS NULL", (customer_id,)
+        ).fetchone()
+        if not row or not row["phone_e164"]:
+            return {"status": "error", "message": "Telefonlu müşteri bulunamadı."}
+        res = pin_service.reset(conn, customer_id, actor=_actor(request))
+        mgr = auth.current_manager(request) or {}
+        log_staff_action(
+            conn, (mgr.get("name") or "Müdür"), "pin_reset", customer_id, mask_phone(row["phone_e164"]),
+            "Müdür panelinden PIN sıfırlandı", auth.client_ip(request),
+        )
+    return {"status": "success", "reset": res,
+            "message": "PIN sıfırlandı. Müşteri 15 dakika içinde telefonundan numarasını girip yeni PIN belirlemeli."}
 
 
 @router.post("/customers/{customer_id}/otp-reset")

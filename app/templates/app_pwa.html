@@ -718,6 +718,29 @@
     </div>
   </div>
 
+  <!-- Hesap PIN'i (docs/PIN.md, SMS'siz kip): yeni kayıtta PIN belirlenir; kayıtlı numara bu cihazdan ilk kez girilince
+       PIN sorulur. Sunucu pin_* döner; PIN yazılınca AYNI istek `pin` alanıyla yeniden gönderilir. -->
+  <div id="pin-modal" role="dialog" aria-modal="true" aria-labelledby="pin-modal-title" class="otp-overlay modal-overlay hidden items-end sm:items-center justify-center p-3">
+    <div class="modal-content bg-surface rounded-3xl max-w-sm w-full p-5 shadow-2xl border border-outline-variant/30 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <h3 id="pin-modal-title" class="font-headline text-lg font-semibold text-primary leading-snug">🔑 PIN'ini gir</h3>
+        <button type="button" onclick="closePinDialog(null)" class="w-8 h-8 shrink-0 rounded-full bg-surface-container flex items-center justify-center text-on-surface-variant" aria-label="Kapat">✕</button>
+      </div>
+      <p id="pin-modal-lead" class="text-xs text-on-surface-variant leading-relaxed"></p>
+      <form id="pin-form" class="space-y-3" onsubmit="submitPin(event)">
+        <div class="relative flex items-center bg-surface-highest/70 rounded-2xl transition-all duration-200 focus-within:bg-white focus-within:ring-2 focus-within:ring-primary/30 border border-outline-variant/30">
+          <input id="pin-input" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]*" maxlength="4" placeholder="••••"
+            oninput="onPinInput(this)" aria-label="4 haneli PIN"
+            class="w-full bg-transparent border-none py-4 px-4 text-on-surface placeholder:text-outline/60 focus:ring-0 font-body text-2xl tracking-[0.5em] text-center font-semibold" />
+        </div>
+        <p id="pin-error-msg" class="text-xs text-error font-medium hidden" role="alert"></p>
+        <button id="pin-submit-btn" type="submit"
+          class="w-full py-3.5 rounded-full emerald-pass-gradient text-white font-label font-semibold text-sm shadow-lg shadow-primary/15 active:scale-[0.98] transition-all disabled:opacity-50">Devam Et</button>
+      </form>
+      <p class="text-[11px] text-on-surface-variant leading-snug">PIN'ini unuttuysan kasada görevliden sıfırlamasını isteyebilirsin. PIN'ini kimseyle paylaşma; kafe çalışanları da senden PIN'ini istemez.</p>
+    </div>
+  </div>
+
   <!-- Personel Ödül Kullandırma Modalı (/r/{staff_token}) -->
   <div id="staff-redeem-modal" role="dialog" aria-modal="true" class="modal-overlay hidden items-center justify-center p-5">
     <div class="modal-content bg-surface rounded-3xl max-w-md w-full p-6 shadow-2xl border border-outline-variant/30 space-y-4">
@@ -1155,8 +1178,10 @@
     const otpState = { path: null, body: null, challengeId: null, resolve: null, expiresAt: 0, resendAt: 0, timer: null, busy: false };
 
     async function postWithOtp(path, body) {
-      const res = await apiFetch(path, { method: "POST", body: JSON.stringify(body) });
-      if (res && res.status === "otp_required" && res.challenge_id) return openOtpDialog(path, body, res);
+      let res = await apiFetch(path, { method: "POST", body: JSON.stringify(body) });
+      if (res && res.status === "otp_required" && res.challenge_id) res = await openOtpDialog(path, body, res);
+      // SMS'siz kip (docs/PIN.md): PIN belirle / PIN'ini gir penceresi; vazgeçilirse null
+      if (res && isPinStatus(res.status)) res = await openPinDialog(path, body, res);
       return res;
     }
     function openOtpDialog(path, body, res) {
@@ -1280,6 +1305,79 @@
         return;
       }
       handleOtpResponse(res);
+    }
+
+    // ---------- Hesap PIN'i (SMS'siz kip, docs/PIN.md) ----------
+    // Sunucu pin_setup_required (yeni kayıt) | pin_required (kayıtlı numara, yeni cihaz) | pin_invalid | pin_weak |
+    // pin_locked | pin_not_set döner. Aynı istek `pin` alanıyla yeniden gönderilir; PIN dışı yanıt çağırana döner.
+    const pinState = { path: null, body: null, resolve: null, busy: false };
+    function isPinStatus(st) { return typeof st === "string" && st.indexOf("pin_") === 0; }
+    function openPinDialog(path, body, res) {
+      if (pinState.resolve) pinState.resolve(null);
+      return new Promise((resolve) => {
+        Object.assign(pinState, { path: path, body: body, resolve: resolve, busy: false });
+        document.getElementById("pin-modal-lead").textContent = "";
+        applyPinResponse(res);
+        const m = document.getElementById("pin-modal");
+        m.classList.remove("hidden"); m.classList.add("flex");
+        setTimeout(() => { try { document.getElementById("pin-input").focus(); } catch (e) {} }, 60);
+      });
+    }
+    function closePinDialog(result) {
+      const m = document.getElementById("pin-modal");
+      m.classList.add("hidden"); m.classList.remove("flex");
+      const resolve = pinState.resolve;
+      pinState.resolve = null;
+      if (resolve) resolve(result || null);
+    }
+    function pinError(msg) {
+      const el = document.getElementById("pin-error-msg");
+      el.textContent = msg || "";
+      el.classList.toggle("hidden", !msg);
+    }
+    function applyPinResponse(res) {
+      const st = res.status;
+      const input = document.getElementById("pin-input");
+      const setup = st === "pin_setup_required" || st === "pin_weak";
+      const blocked = st === "pin_not_set" || st === "pin_locked";
+      if (st === "pin_setup_required" || st === "pin_required" || st === "pin_not_set") {
+        document.getElementById("pin-modal-lead").textContent = res.message || "";
+        pinError("");
+      } else {
+        pinError(res.message || "PIN kabul edilmedi.");
+      }
+      if (st !== "pin_invalid" && st !== "pin_weak" && st !== "pin_locked") {
+        document.getElementById("pin-modal-title").textContent = setup ? "🔑 PIN belirle" : "🔑 PIN'ini gir";
+      }
+      input.value = "";
+      input.disabled = blocked;
+      document.getElementById("pin-submit-btn").disabled = blocked || pinState.busy;
+      document.getElementById("pin-submit-btn").classList.toggle("hidden", st === "pin_not_set");
+      if (!blocked) setTimeout(() => { try { input.focus(); } catch (e) {} }, 30);
+    }
+    function onPinInput(el) {
+      const digits = el.value.replace(/\D/g, "").slice(0, 4);
+      if (el.value !== digits) el.value = digits;
+    }
+    async function submitPin(e) {
+      if (e) e.preventDefault();
+      if (pinState.busy || !pinState.path) return;
+      const pin = document.getElementById("pin-input").value.replace(/\D/g, "");
+      if (pin.length !== 4) { pinError("4 haneli PIN yaz."); return; }
+      pinState.busy = true;
+      document.getElementById("pin-submit-btn").disabled = true;
+      let res;
+      try {
+        res = await apiFetch(pinState.path, { method: "POST", body: JSON.stringify(Object.assign({}, pinState.body, { pin: pin })) });
+      } catch (err) {
+        pinError("Bağlantı hatası oluştu. Lütfen tekrar deneyiniz.");
+        return;
+      } finally {
+        pinState.busy = false;
+        document.getElementById("pin-submit-btn").disabled = false;
+      }
+      if (res && isPinStatus(res.status)) { applyPinResponse(res); return; }
+      closePinDialog(res);   // başarı ya da PIN dışı sonuç (ad / onay eksik, hata): çağıran akış devam eder
     }
 
     // ---------- Giriş / kayıt (ADR-23: iki ZORUNLU kutu — Aydınlatma teyidi + Açık Rıza ve Ticari Elektronik İleti onayı) ----------

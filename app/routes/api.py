@@ -4,7 +4,9 @@ from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from typing import Optional, Dict, Any
 from app import auth as panel_auth
-from app.config import DEFAULT_BUSINESS_NAME, get_vapid_settings, is_push_enabled
+from app.config import (
+    DEFAULT_BUSINESS_NAME, enabled_social_providers, get_vapid_settings, is_push_enabled, social_nonce_required,
+)
 from app.db import get_db
 from app.services.loyalty import (
     ConsentRequired,
@@ -20,6 +22,7 @@ from app.services.loyalty import (
     get_home_data,
     update_customer_profile,
     lookup_card_by_phone,
+    login_with_social,
     check_reward_redemption_status,
     confirm_reward_redemption,
     delete_customer_data,
@@ -34,8 +37,12 @@ from app.services.push import (
 )
 from app.services.campaign_rewards import join_campaign, submit_campaign
 from app.services import otp as otp_service, security, stamp_codes, student_verification
+from app.services import pin as pin_service
 from app.services.otp import OtpContext, OtpRequired
-from app.utils import check_rate_limit, mask_phone_for_log, hash_token, generate_token, get_istanbul_now_iso
+from app.services.social_auth import (
+    NONCE_INVALID_MSG, NONCE_TTL_SECONDS, SocialAuthError, consume_nonce, issue_nonce, verify_id_token,
+)
+from app.utils import check_rate_limit, mask_phone_for_log, hash_token, generate_token, get_istanbul_now, get_istanbul_now_iso
 
 logger = logging.getLogger("sadakat")
 
@@ -112,6 +119,7 @@ class ClaimRequest(BaseModel):
     # Yeni cihaz SMS doğrulaması (docs/OTP.md): otp_required yanıtından sonra aynı istek bu alanlarla yeniden gönderilir
     otp_challenge_id: Optional[str] = None
     otp_code: Optional[str] = None
+    pin: Optional[str] = None   # SMS'siz kipte hesap PIN'i (docs/PIN.md): pin_* yanıtından sonra aynı istekle
 
 
 def _claim_client(raw: Optional[Dict[str, Any]], request: Request) -> dict[str, Any]:
@@ -137,6 +145,18 @@ class CardLookupRequest(BaseModel):
     marketing_consent: Optional[bool] = None
     otp_challenge_id: Optional[str] = None   # docs/OTP.md
     otp_code: Optional[str] = None
+    pin: Optional[str] = None                # docs/PIN.md
+
+
+class SocialLoginRequest(BaseModel):
+    """Google / Apple ile giriş-kayıt (docs/SOCIAL_LOGIN.md). Telefon yoktur; kimlik belirteci sunucuda doğrulanır."""
+    provider: str                     # "google" | "apple"
+    id_token: str
+    full_name: Optional[str] = None   # Apple adı yalnızca ilk girişte uygulamaya verir; uygulama saklayıp yollar
+    device_token: Optional[str] = None
+    kvkk_read: Optional[bool] = None
+    explicit_consent: Optional[bool] = None
+    marketing_consent: Optional[bool] = None
 
 
 class OtpResendRequest(BaseModel):
@@ -144,10 +164,17 @@ class OtpResendRequest(BaseModel):
 
 
 def otp_context(req: Any, request: Request) -> OtpContext:
-    """İstekteki OTP alanları (yalnızca müşteri giriş uçları). OTP_MODE=off iken kapı hiçbir şey yapmaz."""
+    """İstekteki doğrulama alanları (yalnızca müşteri giriş uçları): SMS kodu (docs/OTP.md) ve hesap PIN'i (docs/PIN.md)."""
     return OtpContext.from_request(
-        getattr(req, "otp_challenge_id", None), getattr(req, "otp_code", None), panel_auth.client_ip(request)
+        getattr(req, "otp_challenge_id", None), getattr(req, "otp_code", None), panel_auth.client_ip(request),
+        pin=getattr(req, "pin", None),
     )
+
+
+class PinChangeRequest(BaseModel):
+    new_pin: str
+    current_pin: Optional[str] = None
+    device_token: Optional[str] = None
 
 
 class MarketingConsentRequest(BaseModel):
@@ -183,7 +210,9 @@ class RedeemConfirmRequest(BaseModel):
 
 
 class DeleteDataRequest(BaseModel):
-    phone: str
+    # Teyit: telefonla kayıtlı hesapta telefon numarası, Google / Apple ile kayıtlı (telefonsuz) hesapta e-posta
+    phone: Optional[str] = None
+    email: Optional[str] = None
     device_token: Optional[str] = None
 
 
@@ -197,6 +226,7 @@ class MeIdentifyRequest(BaseModel):
     marketing_consent: Optional[bool] = None
     otp_challenge_id: Optional[str] = None   # docs/OTP.md
     otp_code: Optional[str] = None
+    pin: Optional[str] = None                # docs/PIN.md
 
 
 class PushSubscribeRequest(BaseModel):
@@ -237,7 +267,66 @@ def api_home_data(request: Request, response: Response):
             set_device_cookie(response, device_token)
             data["device_token"] = device_token
         data["push_enabled"] = is_push_enabled()
+        # Uygulama yalnızca bu işletmede açık giriş yöntemlerinin düğmelerini gösterir
+        data["auth_providers"] = enabled_social_providers()
+        # SMS'siz kipte telefonla girişte 4 haneli PIN (docs/PIN.md): uygulama Profil'de "PIN" bölümünü gösterir
+        data["pin_enabled"] = pin_service.is_enabled()
         return data
+
+
+@router.post("/auth/social/nonce")
+def api_auth_social_nonce(request: Request):
+    """
+    Google / Apple girişinden HEMEN önce alınan tek kullanımlık değer (docs/SOCIAL_LOGIN.md §Nonce). Uygulama bunu
+    Google'a verir; Google imzalı belirtecin içine koyar; /api/auth/social yalnızca bu sunucunun verdiği, 10 dakika
+    içinde ve bir kez kullanılan nonce'u kabul eder (belirteç başka işletme sunucusunda ya da ikinci kez geçmez).
+    """
+    client_ip = panel_auth.client_ip(request)
+    if not check_rate_limit(f"social_nonce_{client_ip}", max_requests=30, window_seconds=60):
+        return {"status": "error", "message": "Lütfen biraz bekleyip tekrar deneyiniz."}
+    with get_db(immediate=True) as conn:
+        nonce = issue_nonce(conn, get_istanbul_now())
+    return {"status": "success", "nonce": nonce, "expires_in": NONCE_TTL_SECONDS}
+
+
+@router.post("/auth/social")
+def api_auth_social(req: SocialLoginRequest, request: Request, response: Response):
+    """
+    Google / Apple ile giriş ve kayıt. Yanıt /api/auth/login ile aynıdır (success + device_token | consent_required |
+    error). SMS kodu istenmez: e-postayı ve hesabı sağlayıcı doğrulamıştır.
+    """
+    client_ip = panel_auth.client_ip(request)
+    if not check_rate_limit(f"social_api_{client_ip}", max_requests=20, window_seconds=60):
+        return {"status": "error", "message": "Lütfen biraz bekleyip tekrar deneyiniz."}
+    provider = (req.provider or "").strip().lower()
+    try:
+        # Ağ çağrısı (açık anahtar indirme, önbellekli) yazma kilidi alınmadan ÖNCE yapılır
+        identity = verify_id_token(provider, req.id_token)
+    except SocialAuthError as exc:
+        return {"status": "error", "message": str(exc)}
+
+    try:
+        device_token = resolve_device_token(request, req.device_token)
+        with get_db(immediate=True) as conn:
+            if social_nonce_required() and not consume_nonce(conn, identity.nonce, get_istanbul_now()):
+                logger.info("%s girişi: nonce yok / geçersiz / kullanılmış", provider)
+                return {"status": "error", "code": "nonce_invalid", "message": NONCE_INVALID_MSG}
+            success, card_data, err_msg = login_with_social(
+                conn, identity, existing_device_token=device_token, consent=build_consent(req, request),
+            )
+            if not success or not card_data:
+                return {"status": "error", "message": err_msg}
+    except ConsentRequired:
+        return {"status": "consent_required", "message": CONSENT_REQUIRED_MSG}
+    except Exception as exc:
+        logger.error("Google/Apple ile giriş sırasında beklenmeyen hata (%s): %s", provider, type(exc).__name__)
+        return {"status": "error", "message": "İşlem sırasında geçici bir hata oluştu. Lütfen tekrar deneyiniz."}
+
+    new_token = card_data.pop("_new_device_token", None)
+    if new_token:
+        set_device_cookie(response, new_token)
+        card_data["device_token"] = new_token
+    return {"status": "success", **card_data}
 
 
 @router.post("/auth/login")
@@ -360,8 +449,9 @@ def api_claim(req: ClaimRequest, request: Request, response: Response):
             path="/", max_age=stamp_codes.HOLD_SECONDS,
         )
     elif (hold_secret and result.get("status") not in ("need_auth", "consent_required", "error")
-          and not otp_service.is_otp_status(result.get("status"))):
-        # OTP bekleniyorsa ayrılan kod bu tarayıcıda kalır: kod doğrulanınca aynı damga işlenir
+          and not otp_service.is_otp_status(result.get("status"))
+          and not pin_service.is_pin_status(result.get("status"))):
+        # OTP / PIN bekleniyorsa ayrılan kod bu tarayıcıda kalır: doğrulanınca aynı damga işlenir
         response.delete_cookie(key=stamp_codes.HOLD_COOKIE, path="/")
 
     active_token = result.get("new_device_token")
@@ -504,6 +594,26 @@ def api_marketing_consent(req: MarketingConsentRequest, request: Request):
         if bool(customer.get("marketing_consent")) != bool(req.consent):
             set_marketing_consent(conn, customer["id"], req.consent, ip=client_ip, channel="site içi bildirim anahtarı")
     return {"status": "success", "marketing_consent": req.consent}
+
+
+@router.post("/me/pin")
+def api_me_pin(req: PinChangeRequest, request: Request):
+    """
+    Girişli müşteri (bağlı cihazından) 4 haneli PIN belirler ya da değiştirir (docs/PIN.md). PIN'i varsa mevcut PIN
+    istenir; hatalı denemeler girişteki kilide sayılır. Yanıt: success | pin_weak | pin_required | pin_invalid | pin_locked.
+    """
+    client_ip = panel_auth.client_ip(request)
+    if not check_rate_limit(f"me_pin_{client_ip}", max_requests=10, window_seconds=60):
+        return {"status": "error", "message": "Çok fazla istek yapıldı. Lütfen biraz bekleyin."}
+    if not pin_service.is_enabled():
+        return {"status": "error", "message": "Bu işletmede PIN kullanılmıyor."}
+    with get_db(immediate=True) as conn:
+        customer, _ = resolve_customer(conn, request, req.device_token)
+        if not customer:
+            return {"status": "device_not_found", "message": "Müşteri kaydı bulunamadı."}
+        if not customer.get("phone_e164"):
+            return {"status": "error", "message": "Google ile açılan hesapta PIN gerekmez."}
+        return pin_service.change_pin(conn, customer["id"], req.current_pin, req.new_pin, client_ip)
 
 
 class MarketingReconfirmRequest(BaseModel):
@@ -668,7 +778,8 @@ def api_delete_my_data(req: DeleteDataRequest, request: Request, response: Respo
 
     device_token = resolve_device_token(request, req.device_token)
     with get_db(immediate=True) as conn:
-        success, err_msg = delete_customer_data(conn, raw_phone=req.phone, device_token=device_token)
+        success, err_msg = delete_customer_data(conn, raw_phone=req.phone, device_token=device_token,
+                                                raw_email=req.email)
         if not success:
             failed = True
         else:
@@ -676,7 +787,7 @@ def api_delete_my_data(req: DeleteDataRequest, request: Request, response: Respo
     if failed:
         security.log_event(
             "customer_delete_denied", "medium", ip=client_ip, path="/api/delete-my-data", method="POST",
-            detail="Veri silme isteği doğrulanamadı (cihaz/telefon eşleşmedi).",
+            detail="Veri silme isteği doğrulanamadı (cihaz/telefon/e-posta eşleşmedi).",
         )
         return {"status": "error", "message": err_msg}
 
@@ -696,11 +807,12 @@ def api_me_export(req: DeleteDataRequest, request: Request):
         return {"status": "error", "message": "Çok fazla istek yapıldı. Lütfen biraz bekleyiniz."}
     device_token = resolve_device_token(request, req.device_token)
     with get_db(immediate=True) as conn:
-        success, data, err_msg = export_customer_data(conn, raw_phone=req.phone, device_token=device_token)
+        success, data, err_msg = export_customer_data(conn, raw_phone=req.phone, device_token=device_token,
+                                                      raw_email=req.email)
     if not success:
         security.log_event(
             "customer_export_denied", "medium", ip=client_ip, path="/api/me/export", method="POST",
-            detail="Veri kopyası isteği doğrulanamadı (cihaz/telefon eşleşmedi).",
+            detail="Veri kopyası isteği doğrulanamadı (cihaz/telefon/e-posta eşleşmedi).",
         )
         return {"status": "error", "message": err_msg}
     return {"status": "success", "data": data}

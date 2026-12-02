@@ -2571,7 +2571,7 @@
         : "";
       return '<div class="rounded-lg p-3 flex flex-col gap-2 bg-surface-container-low" style="border:1px solid var(--bb-border)">' +
         '<div class="flex items-center justify-between gap-2 flex-wrap"><div><span class="font-bold text-on-surface" style="font-size:16px">' + esc(c.display_name) + '</span> ' + fraudBadge(c) + ' ' +
-        '<span class="font-mono text-sm text-on-surface-variant">' + esc(c.formatted_phone || c.masked_phone || "") + "</span></div>" +
+        '<span class="font-mono text-sm text-on-surface-variant">' + esc(c.formatted_phone || c.masked_phone || c.email || "") + "</span></div>" +
         '<div class="flex items-center gap-1.5">' +
           '<button type="button" class="bb-icon-btn" data-act="remove" data-id="' + c.id + '" title="-1 Damga">' + ico("minus") + "</button>" +
           '<span class="bb-chip" style="font-size:13px;padding:3px 10px">' + esc(String(c.current_stamps || 0)) + " / " + target + " damga</span>" +
@@ -2579,6 +2579,7 @@
           '<button type="button" class="bb-btn" data-act="set" data-id="' + c.id + '">Sayıya Ayarla</button>' +
           '<button type="button" class="bb-btn" data-act="history" data-id="' + c.id + '" title="QR okutmaları, verilen / verilmeyen damgalar, notlar">' + ico("history") + " Geçmiş</button>" +
           (c.otp_enabled ? '<button type="button" class="bb-btn" data-act="otp-reset" data-id="' + c.id + '" title="Müşteri yanınızdayken: SMS doğrulama kilidini ve bugünkü SMS sınırını sıfırlar">🔓 Doğrulama kilidini sıfırla</button>' : "") +
+          (c.pin_enabled ? '<button type="button" class="bb-btn" data-act="pin-reset" data-id="' + c.id + '" title="Müşteri yanınızdayken: PIN&#39;i siler, müşteri 15 dakika içinde telefonundan yeni PIN belirler (docs/PIN.md)">🔑 PIN&#39;i sıfırla</button>' : "") +
         "</div></div>" + bonusProofHtml(c) + campaignBoxHtml(c) + gift + recentStampsHtml(c) + "</div>";
     }
 
@@ -2641,6 +2642,11 @@
         if (!ok) return;
         res = await api("api/admin/customers/" + id + "/otp-reset", { method: "POST" });
         if (res.status === "success") toast("Doğrulama kilidi sıfırlandı 🔓", "ok");
+      } else if (act === "pin-reset") {
+        const ok = await confirmBox("Müşteri yanınızda mı? Kimliğini kontrol edin: mevcut PIN silinecek, müşteri 15 dakika içinde telefonundan numarasını girip yeni PIN belirleyecek.", "PIN'i Sıfırla");
+        if (!ok) return;
+        res = await api("api/admin/customers/" + id + "/pin-reset", { method: "POST" });
+        if (res.status === "success") toast("PIN sıfırlandı 🔑 — müşteri 15 dakika içinde yeni PIN belirlemeli", "ok");
       } else if (act === "set") {
         const max = stampTarget() - 1;
         const v = await promptBox("Karttaki damga sayısı (0 – " + max + "):", "");
@@ -2667,7 +2673,7 @@
     function filterCustomerTable() {
       const q = (document.getElementById("customer-search-input").value || "").toLowerCase().trim();
       const digits = q.replace(/\D/g, "");
-      const custs = (S.customers || []).filter((c) => !q || String(c.display_name || "").toLowerCase().includes(q) || (digits && String(c.phone_e164 || "").includes(digits)));
+      const custs = (S.customers || []).filter((c) => !q || String(c.display_name || "").toLowerCase().includes(q) || (digits && String(c.phone_e164 || "").includes(digits)) || String(c.email || "").toLowerCase().includes(q));
       const tbody = document.getElementById("customer-table-rows");
       if (!custs.length) {
         tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-on-surface-variant">Müşteri bulunamadı.</td></tr>';
@@ -2681,7 +2687,7 @@
         // Her müşteri iki satır: üstte kimlik + işlemler, altta tablo genişliğini kullanan durum şeridi (proofMini)
         return '<tr class="bb-cust-main">' +
           '<td class="py-3 px-space-sm"><div class="flex items-center gap-2 flex-wrap"><span class="font-body-md text-body-md font-bold text-on-surface">' + esc(c.display_name || "Misafir") + "</span>" + fraudBadge(c) + "</div></td>" +
-          '<td class="py-3 px-space-sm font-mono text-xs whitespace-nowrap">' + esc(c.formatted_phone || c.masked_phone || "—") + "</td>" +
+          '<td class="py-3 px-space-sm font-mono text-xs whitespace-nowrap">' + esc(c.formatted_phone || c.masked_phone || c.email || "—") + "</td>" +
           '<td class="py-3 px-space-sm"><div class="flex items-center gap-1.5">' +
             '<button type="button" onclick="stampRemoveCustomer(' + c.id + ')" class="bb-icon-btn" title="1 Damga Düşür">' + ico("minus") + "</button>" +
             '<span class="font-bold text-on-surface min-w-[4.5rem] text-center">' + esc(String(c.current_stamps || 0)) + " damga</span>" +
