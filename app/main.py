@@ -75,6 +75,8 @@ async def lifespan(app: FastAPI):
 
 MAX_BODY_BYTES = 1024 * 1024            # JSON / form istekleri
 MAX_UPLOAD_BODY_BYTES = 6 * 1024 * 1024  # görsel yükleme (5 MB dosya + multipart payı)
+# Büyük gövdeye izin verilen dosya yükleme uçları (yol sonu): müdür görsel yükleme + müşteri öğrenci belgesi
+_UPLOAD_PATH_SUFFIXES = ("/api/admin/upload", "/api/me/student-verification")
 
 
 class BodySizeLimitMiddleware:
@@ -91,7 +93,7 @@ class BodySizeLimitMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        limit = MAX_UPLOAD_BODY_BYTES if scope.get("path", "").endswith("/api/admin/upload") else MAX_BODY_BYTES
+        limit = MAX_UPLOAD_BODY_BYTES if scope.get("path", "").endswith(_UPLOAD_PATH_SUFFIXES) else MAX_BODY_BYTES
         for name, value in scope.get("headers") or []:
             if name == b"content-length":
                 try:

@@ -10,14 +10,14 @@ import re
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
 from app import auth
 from app.config import DEFAULT_BUSINESS_NAME, PUBLIC_BASE_URL, is_push_enabled, request_public_base
 from app.db import get_all_settings, get_db, get_kvkk_text, get_setting, log_audit, set_setting
-from app.services import activity, nfc_sun, qr_displays, reports, stamp_codes
+from app.services import activity, nfc_sun, qr_displays, reports, stamp_codes, student_verification
 from app.services import otp as otp_service
 from app.services import security
 from app.services.admin import (
@@ -551,6 +551,45 @@ def campaign_participant_review(campaign_id: int, customer_id: int, req: Partici
             )
         payload = _participants_payload(conn, campaign_id) or {}
     return {**res, **payload}
+
+
+# ---------------------------------------------------------------- öğrenci doğrulaması
+@router.get("/student-verifications")
+def student_verifications_list(status: str = Query("pending")):
+    """Öğrenci belgesi gönderen müşteriler (varsayılan: incelenmeyi bekleyenler, en eski önce)."""
+    with get_db() as conn:
+        return {"status": "success", "items": student_verification.list_for_review(conn, status)}
+
+
+@router.get("/student-verifications/{verification_id}/document")
+def student_verification_document(verification_id: int, request: Request):
+    """Bekleyen öğrenci belgesini indirir (yalnızca müdür; tarayıcıda çalıştırılmaz, önbelleğe alınmaz)."""
+    with get_db() as conn:
+        found = student_verification.document_for_review(conn, verification_id)
+        if found is not None:
+            log_audit(conn, _actor(request), "student_doc_viewed", f"Öğrenci belgesi #{verification_id} görüntülendi.")
+    if found is None:
+        return JSONResponse({"status": "error", "message": "Belge bulunamadı veya zaten incelendi."}, status_code=404)
+    path, mime = found
+    return FileResponse(
+        path,
+        media_type=mime,
+        filename=f"ogrenci-belgesi-{verification_id}{path.suffix}",
+        content_disposition_type="attachment",
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+@router.post("/student-verifications/{verification_id}/review")
+def student_verification_review(verification_id: int, req: ParticipantReviewIn, request: Request):
+    """'approve' → öğrenci hesabı onaylanır; 'reject' → reddedilir (müşteri yeni belge gönderebilir). Belge silinir."""
+    with get_db(immediate=True) as conn:
+        res = student_verification.review(
+            conn, verification_id, req.action, reviewer=_uname(conn, request), reason=req.reason or "",
+            audit_actor=_actor(request),
+        )
+        items = student_verification.list_for_review(conn, "pending")
+    return {**res, "items": items}
 
 
 # ---------------------------------------------------------------- ürünler

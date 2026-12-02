@@ -1732,6 +1732,7 @@ def get_home_data(conn: sqlite3.Connection, device_token: Optional[str]) -> dict
         "status": "success",
         "identified": customer is not None,
         "business_name": settings.get("business_name", DEFAULT_BUSINESS_NAME),
+        "accent_color": settings.get("accent_color", "#1E4D3F"),
         "reward_name": settings.get("reward_name", "1 İkram El Yapımı Kahve"),
         "stamp_target": stamp_target,
         "daily_limit": daily_limit,
@@ -2016,6 +2017,10 @@ def export_customer_data(
             "SELECT created_at, source, note, voided_at, voided_reason FROM stamps WHERE customer_id = ? ORDER BY id"
         ),
         "rewards": rows("SELECT issued_at, redeemed_at, voided_at FROM rewards WHERE customer_id = ? ORDER BY id"),
+        # Belgenin kendisi verilmez (incelendikten sonra zaten silinir); yalnızca durum ve tarihler.
+        "student_verification": rows(
+            "SELECT status, submitted_at, reviewed_at, reject_reason FROM student_verifications WHERE customer_id = ?"
+        ),
         "activity": rows(
             "SELECT at, kind, outcome, channel, title, detail FROM customer_events WHERE customer_id = ? ORDER BY id DESC LIMIT 500"
         ),
@@ -2057,6 +2062,9 @@ def anonymize_customer(
     )
     cursor.execute("DELETE FROM devices WHERE customer_id = ?", (customer_id,))
     cursor.execute("DELETE FROM push_subscriptions WHERE customer_id = ?", (customer_id,))
+    # Öğrenci belgesi (varsa) ve doğrulama kaydı: dosya COMMIT sonrası diskten silinir.
+    from app.services.student_verification import delete_for_customer as _delete_student_doc
+    _delete_student_doc(conn, customer_id)
     # İşlem kayıtları (ADR-31) korunur (metinde ad/telefon yok); IP ve cihaz özeti silinir.
     cursor.execute("UPDATE customer_events SET ip = '', device_hash = '' WHERE customer_id = ?", (customer_id,))
     cursor.execute(

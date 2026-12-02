@@ -1,5 +1,5 @@
 import logging
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, File, Request, Response, UploadFile
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from typing import Optional, Dict, Any
@@ -33,7 +33,7 @@ from app.services.push import (
     unsubscribe_push,
 )
 from app.services.campaign_rewards import join_campaign, submit_campaign
-from app.services import otp as otp_service, security, stamp_codes
+from app.services import otp as otp_service, security, stamp_codes, student_verification
 from app.services.otp import OtpContext, OtpRequired
 from app.utils import check_rate_limit, mask_phone_for_log, hash_token, generate_token, get_istanbul_now_iso
 
@@ -704,6 +704,49 @@ def api_me_export(req: DeleteDataRequest, request: Request):
         )
         return {"status": "error", "message": err_msg}
     return {"status": "success", "data": data}
+
+
+_STUDENT_DEVICE_MSG = "Öğrenci doğrulaması için önce işletme hesabınızla giriş yapın."
+
+
+@router.get("/me/student-verification")
+def api_student_verification_status(request: Request):
+    """Öğrenci hesabı doğrulama durumu: none | pending | approved | rejected | expired."""
+    with get_db() as conn:
+        customer, _ = resolve_customer(conn, request)
+        if not customer:
+            return {"status": "device_not_found", "message": _STUDENT_DEVICE_MSG}
+        return {"status": "success", "verification": student_verification.get_status(conn, customer["id"])}
+
+
+@router.post("/me/student-verification")
+async def api_student_verification_submit(request: Request, file: UploadFile = File(...)):
+    """
+    Öğrenci belgesi yükleme (multipart `file`: JPG/PNG/WEBP veya PDF, en fazla 5 MB). Kimlik: X-Device-Token / çerez.
+    Belge özel klasörde saklanır, müdür onayı/reddi sonrası silinir (app/services/student_verification.py).
+    """
+    client_ip = panel_auth.client_ip(request)
+    if not check_rate_limit(f"student_doc_{client_ip}", max_requests=6, window_seconds=600):
+        return {"status": "error", "message": "Çok fazla deneme yapıldı. Lütfen biraz sonra tekrar deneyiniz."}
+    data = await file.read(student_verification.MAX_DOC_BYTES + 1)
+    await file.close()
+
+    def _store() -> dict:
+        with get_db(immediate=True) as conn:
+            customer, _ = resolve_customer(conn, request)
+            if not customer:
+                return {"status": "device_not_found", "message": _STUDENT_DEVICE_MSG}
+            try:
+                verification = student_verification.submit_document(conn, customer["id"], data)
+            except student_verification.StudentDocError as exc:
+                return {"status": "error", "message": str(exc)}
+            return {
+                "status": "success",
+                "message": "Belgen incelemeye gönderildi. Onaylandığında öğrenci ayrıcalıkların açılır.",
+                "verification": verification,
+            }
+
+    return await run_in_threadpool(_store)
 
 
 @router.get("/me/card")

@@ -15,6 +15,9 @@ Kafeler ve yiyecek-içecek işletmeleri için **sunucu, alan adı ve markadan ta
   - İşletme adı (`BUSINESS_NAME`), tema rengi (`ACCENT_COLOR`), ödül adı (`REWARD_NAME`), damga hedefi (`STAMP_TARGET`) kurulumda `.env` ile, sonrasında Müdür Panelinden canlı değiştirilir.
 - **KVKK & Ticari İleti Ayrımı:**
   - Aydınlatma Metni ile Açık Rıza / Kampanya Bildirimi onayı ayrı onay kutularıyla alınır, metin sürümü + zaman damgası saklanır.
+- **Öğrenci Hesabı Doğrulama:** Mobil uygulamadan (Hesabım › Dosya Seç) yüklenen öğrenci belgesi (JPG/PNG/WEBP/PDF, ≤ 5 MB)
+  herkese açık klasör dışında saklanır (`STUDENT_DOC_DIR`), görsellerin EXIF/konum bilgisi silinir, Müdür Paneli › Müşteriler
+  › 🎓 Öğrenci Belgeleri'nden onaylanır/reddedilir ve karardan hemen sonra diskten silinir (incelenmeyen belge 30 günde silinir).
 - **Web Push & PWA:**
   - Tarayıcıdan ana ekrana eklenebilir (`manifest.webmanifest`, `sw.js`), özelleştirilebilir ikon (`tools/make_icons.py`), VAPID imzalı bildirimler.
 - **Raporlama:** Aylık/dönemlik `.xlsx` ve `.pdf` dışa aktarma, kasiyer işlem denetim günlükleri.
@@ -63,6 +66,7 @@ Tüm marka, güvenlik ve uygulama adresi ayarları `.env.example` içindeki değ
 |---|---|---|
 | `SECRET_KEY` | Oturum ve token imzalama anahtarı (zorunlu) | `python -c "import secrets; print(secrets.token_hex(32))"` |
 | `DATA_DIR` | SQLite veritabanı dizini | `/data` (yerelde `./data`) |
+| `STUDENT_DOC_DIR` | Öğrenci belgeleri için özel (herkese açık olmayan) klasör | *(boş → `DATA_DIR/private/student_docs`)* |
 | `BUSINESS_NAME` | İşletme adı (sonradan panelden değişebilir) | `Kahve Dükkanım` |
 | `ACCENT_COLOR` | Tema ana rengi | `#1E4D3F` |
 | `REWARD_NAME` | Tam kart ödülü adı | `1 İkram El Yapımı Kahve` |
