@@ -412,7 +412,9 @@ def test_about_section_removed_and_settings_still_work(client):
     r = client.post("/api/admin/settings", json={"about_text": "Biz kahveyi severiz", "address": "Ankara", "kvkk_contact": "kvkk@example.com"}).json()
     assert r["status"] == "success"
     home = client.get("/api/home-data").json()
-    assert set(home["info"].keys()) == {"logo_url", "business_name"}       # Hakkımızda alanları artık yok
+    # Hakkımızda alanları artık yok; yalnızca marka + docs/LOCATION.md konum/sektör (ayrı anahtarlar, eski 'address' değil)
+    assert set(home["info"].keys()) == {"logo_url", "business_name", "location", "sector"}
+    assert home["info"]["location"] is None and home["info"]["sector"] == ""
     assert "about_text" not in client.get("/api/admin/overview").json()["settings"]
     assert "kvkk@example.com" in home["kvkk_text"]
     assert "Hakkımızda" not in client.get("/mudur").text and "Hakkımızda" not in client.get("/k/kart/").text

@@ -1012,6 +1012,49 @@
     </form>
   </div>
 
+  <!-- docs/LOCATION.md: işletme türü + il / ilçe / açık adres / haritada iğne. Mobil uygulamada keşfet listesi, harita,
+       yol tarifi ve "yakınımdaki" mesafesi bu bilgiden gelir; merkezi işletme dizini de /api/public-info ile okur.
+       Haritayı static/js/location_picker.js çizer (yalnızca bu sayfada tile.openstreetmap.org karolarına izin var). -->
+  <div class="bb-card bg-surface-container-lowest rounded-xl p-space-lg flex flex-col gap-space-md" id="card-location">
+    <h2 class="font-headline-sm text-headline-sm text-on-surface">📍 Konum ve Sektör</h2>
+    <p class="font-body-sm text-body-sm text-on-surface-variant">Müşteriler Mührüm uygulamasında işletmenizi il / ilçeye göre bulur, haritada görür ve yol tarifi alır. Haritayı sürükleyip ortadaki iğneyi işletmenizin kapısına getirin; işletmedeyseniz <strong>Konumumu kullan</strong>'a basmanız yeter.</p>
+    <p id="loc-missing" class="hidden font-body-sm text-body-sm" style="color:#b3261e">Konum henüz tam girilmemiş: işletme uygulamanın haritasında ve "yakınımdaki" listesinde görünmüyor.</p>
+    <form id="location-form" class="flex flex-col gap-space-md">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-space-md">
+        <div>
+          <label class="bb-label" for="loc-sector">Sektör (uygulamadaki liste)</label>
+          <select id="loc-sector" class="bb-input">
+            <option value="">Belirtilmedi (her listede görünür)</option>
+            <option value="food_coffee">Yeme-içme (kafe, restoran, fırın…)</option>
+            <option value="local_shop">Bakım &amp; esnaf (berber, kuaför, güzellik…)</option>
+          </select>
+        </div>
+        <div><label class="bb-label" for="loc-city">İl</label><select id="loc-city" class="bb-input"><option value="">Yükleniyor…</option></select></div>
+        <div><label class="bb-label" for="loc-district">İlçe</label><select id="loc-district" class="bb-input" disabled><option value="">Önce il seçin</option></select></div>
+      </div>
+      <div><label class="bb-label" for="loc-address">Açık adres (mahalle, cadde / sokak, no)</label><input id="loc-address" class="bb-input" type="text" maxlength="200" autocomplete="off" placeholder="ör. Caferağa Mah. Moda Cad. No: 84" /></div>
+      <div id="loc-map" style="position:relative;height:320px;overflow:hidden;border-radius:14px;background:#e9e5df;cursor:grab;touch-action:none;user-select:none" aria-label="Konum haritası: sürükleyerek iğneyi taşıyın">
+        <div id="loc-tiles" style="position:absolute;inset:0"></div>
+        <div id="loc-pin" aria-hidden="true" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-100%);font-size:34px;line-height:1;pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))">📍</div>
+        <div style="position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px">
+          <button type="button" id="loc-zoom-in" class="bb-btn" style="width:36px;height:36px;padding:0;font-size:20px" aria-label="Yakınlaştır">+</button>
+          <button type="button" id="loc-zoom-out" class="bb-btn" style="width:36px;height:36px;padding:0;font-size:20px" aria-label="Uzaklaştır">−</button>
+        </div>
+        <div style="position:absolute;right:0;bottom:0;background:rgba(255,255,255,.85);color:#333;font-size:11px;padding:2px 6px;border-top-left-radius:6px">© OpenStreetMap katkıcıları</div>
+      </div>
+      <p id="loc-coords" class="font-body-sm text-body-sm text-on-surface-variant" aria-live="polite"></p>
+      <div class="flex flex-wrap gap-space-sm items-center">
+        <button type="button" id="loc-gps" class="bb-btn">📍 Konumumu kullan</button>
+        <input id="loc-gmaps" class="bb-input" style="flex:1;min-width:220px" type="url" autocomplete="off" placeholder="ya da Google Haritalar bağlantısını yapıştırın" aria-label="Google Haritalar bağlantısı" />
+        <button type="button" id="loc-gmaps-use" class="bb-btn">Bağlantıdan al</button>
+      </div>
+      <div class="flex flex-wrap gap-space-sm">
+        <button type="submit" class="bb-btn-primary">{{ navicon("save") }}<span>Konumu Kaydet</span></button>
+        <button type="button" id="loc-clear" class="bb-btn">Konumu kaldır</button>
+      </div>
+    </form>
+  </div>
+
   <!-- ADR-38: tek seferlik hediye damgalar (uygulamayı yükleme / bildirimleri açma). Değişiklik anında kaydedilir.
        Kapalıyken müşteriye "+1 hediye damga" vaadi gösterilmez; hak kullanılmış sayılmaz (yeniden açılınca alınabilir). -->
   <div class="bb-card bg-surface-container-lowest rounded-xl p-space-lg flex flex-col gap-space-md" id="card-gift-bonus">
@@ -1214,6 +1257,7 @@
   </div>
 
   <script src="{{ rel_base }}static/js/panel.js?v={{ asset_v }}"></script>
+  <script src="{{ rel_base }}static/js/location_picker.js?v={{ asset_v }}" defer></script>
   <script>
     window.onUnauthorized = () => location.reload();
 

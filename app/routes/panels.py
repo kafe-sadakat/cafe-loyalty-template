@@ -43,7 +43,7 @@ def _rel_base(request: Request) -> str:
     return "../" * depth if depth > 0 else "./"
 
 
-_ASSET_FILES = ("css/app.css", "js/panel.js")
+_ASSET_FILES = ("css/app.css", "js/panel.js", "js/location_picker.js")
 
 
 def _asset_version() -> str:

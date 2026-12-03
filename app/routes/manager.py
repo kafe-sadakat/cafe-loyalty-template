@@ -18,6 +18,7 @@ from app import auth
 from app.config import DEFAULT_BUSINESS_NAME, PUBLIC_BASE_URL, is_push_enabled, request_public_base
 from app.db import get_all_settings, get_db, get_kvkk_text, get_setting, log_audit, set_setting
 from app.services import activity, nfc_sun, qr_displays, reports, stamp_codes, student_verification
+from app.services import location as location_service
 from app.services import otp as otp_service
 from app.services import pin as pin_service
 from app.services import security
@@ -196,6 +197,16 @@ class SettingsIn(BaseModel):
     notif_stamp_body: Optional[str] = None
     notif_reward_title: Optional[str] = None
     notif_reward_body: Optional[str] = None
+
+
+class LocationIn(BaseModel):
+    """docs/LOCATION.md — il / ilçe / açık adres / haritadaki iğne + işletme türü. Konum alanları boş = konumu kaldır."""
+    city: Optional[str] = ""
+    district: Optional[str] = ""
+    address: Optional[str] = ""
+    lat: Optional[float] = None
+    lng: Optional[float] = None
+    sector: Optional[str] = ""
 
 
 class StampSecurityIn(BaseModel):
@@ -716,6 +727,27 @@ def update_settings(req: SettingsIn, request: Request):
     with get_db(immediate=True) as conn:
         update_settings_admin(conn, payload, respect_lock=False)
         return {"status": "success", "message": "Ayarlar kaydedildi.", "settings": get_all_settings(conn)}
+
+
+@router.get("/location")
+def location_get():
+    """İşletme konumu ve türü formu (il/ilçe listesi panelde /static/data/tr_il_ilce.json'dan yüklenir)."""
+    with get_db() as conn:
+        return {"status": "success", "location": location_service.admin_payload(conn)}
+
+
+@router.post("/location")
+def location_update(req: LocationIn, request: Request):
+    """İl, ilçe, adres, iğne ve işletme türünü birlikte doğrulayıp kaydeder (yarım konum yazılmaz)."""
+    try:
+        values = location_service.validate(req.city, req.district, req.address, req.lat, req.lng, req.sector)
+    except location_service.LocationError as exc:
+        return {"status": "error", "message": str(exc)}
+    with get_db(immediate=True) as conn:
+        location_service.save(conn, values)
+        where = ", ".join(v for v in (values["location_district"], values["location_city"]) if v) or "kaldırıldı"
+        log_audit(conn, _actor(request), "location_updated", f"İşletme konumu güncellendi: {where}.")
+        return {"status": "success", "message": "Konum kaydedildi.", "location": location_service.admin_payload(conn)}
 
 
 @router.get("/qr-image")

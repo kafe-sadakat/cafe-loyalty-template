@@ -1924,11 +1924,18 @@ def get_home_data(conn: sqlite3.Connection, device_token: Optional[str]) -> dict
     }
 
 
-def get_public_info(settings: dict[str, str]) -> dict[str, str]:
-    """Müşteri arayüzüne açık marka bilgisi (logo + ad). 'Hakkımızda' bölümü kaldırılmıştır."""
+def get_public_info(settings: dict[str, str]) -> dict[str, Any]:
+    """
+    Müşteri arayüzüne açık marka bilgisi (logo + ad) + işletme konumu ve türü (docs/LOCATION.md).
+    `location` konum girilmemişse None; `sector` belirtilmemişse "". 'Hakkımızda' bölümü kaldırılmıştır.
+    """
+    from app.services import location as location_service  # döngüsel içe aktarmayı önlemek için yerel
+
     return {
         "logo_url": settings.get("logo_url", "") or "",
         "business_name": settings.get("business_name", "") or "",
+        "location": location_service.public_location(settings),
+        "sector": location_service.public_sector(settings),
     }
 
 
