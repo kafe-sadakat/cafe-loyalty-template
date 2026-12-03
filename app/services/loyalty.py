@@ -20,7 +20,7 @@ from app.utils import (
     rate_limit_blocked,
     rate_limit_record,
 )
-from app.config import DEFAULT_BUSINESS_NAME, is_push_enabled
+from app.config import DEFAULT_BUSINESS_NAME, feature_enabled, is_push_enabled
 from app.db import REGISTER_SEAL_TOKEN, get_all_settings, get_kvkk_text, get_setting, log_audit
 from app.services.push import link_anonymous_subscriptions, notify_customer_after_stamp
 from app.services.directus_sync import anonymize_directus_customer, sync_customer_to_directus
@@ -948,6 +948,7 @@ NFC_INVALID_MESSAGE = "Bu NFC etiketi doğrulanamadı. Telefonunu kasadaki NFC e
 NFC_STALE_MESSAGE = "Bu NFC dokunuşu artık geçerli değil. Telefonunu kasadaki NFC etiketine yeniden dokundur."
 NFC_DISABLED_MESSAGE = "Bu NFC etiketi işletme tarafından devre dışı bırakıldı. Kasadaki güncel etikete dokundur ya da kasiyere söyle."
 NFC_NOT_CONFIGURED_MESSAGE = "NFC etiketi henüz kurulmadı. Kasadaki QR'ı okut ya da kasiyere söyle."
+NFC_PLAN_MESSAGE = "Bu işletmede NFC ile damga şu an kapalı. Kasadaki QR'ı okut ya da kasiyere söyle."
 # Fabrika anahtarı (00…00) herkesçe bilinir: bu anahtarla "geçerli" imza herkes tarafından üretilebilir, damga verilmez.
 NFC_ZERO_KEY_MESSAGE = "NFC damgası şu an kullanılamıyor. Kasadaki ekranda görünen QR'ı okut ya da kasiyere söyle."
 _ZERO_KEY = bytes(16)
@@ -1139,6 +1140,10 @@ def _open_nfc_tap(
       telefona ayrılmış / süresi dolmuş kuralları normal akışta uygulanır.
     - Yeni dokunuşun sayacı etiketin son sayacından büyük olmalı; değilse ret (nfc_stale): kopya ya da eski adres.
     """
+    if not feature_enabled("nfc"):
+        # Abonelik planında NFC yok (PLAN_FEATURES): dokunuş damga vermez, müşteri QR'a yönlendirilir
+        nfc_sun.record_event(conn, "plan_disabled")
+        return None, _nfc_rejection(conn, customer, device_token, "nfc_unavailable", NFC_PLAN_MESSAGE)
     keys = nfc_sun.load_keys(conn)
     if keys is None:
         nfc_sun.record_event(conn, "not_configured")

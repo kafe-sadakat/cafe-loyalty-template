@@ -7,10 +7,11 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 import app.config as app_config
-from app.config import get_secret_key, validate_otp_config
+from app.config import get_secret_key, validate_otp_config, validate_plan_features
 from app.db import init_db, get_db
 from app.routes import customer, api, manager, staff, panels, display
 from app.services.directus_sync import sync_all_sqlite_to_directus
+from app.services.plan_features import PlanFeatureDisabled
 from app.services.retention import run_retention
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -56,6 +57,8 @@ async def lifespan(app: FastAPI):
     get_secret_key()
     # OTP (yeni cihaz SMS kodu) yapılandırması: OTP_MODE=new_device iken sağlayıcı eksik/yanlışsa uygulama AÇILMAZ
     validate_otp_config()
+    # Plan özellikleri (PLAN_FEATURES): bilinmeyen ad varsa uygulama AÇILMAZ
+    validate_plan_features()
     # Uygulama açılışında SQLite tablolarını, migration'ları ve varsayılan ayarları hazırla
     init_db()
     Path(app_config.UPLOAD_DIR).mkdir(parents=True, exist_ok=True)
@@ -170,6 +173,15 @@ async def unauthorized_handler(request: Request, exc):
     """Yönetim uçlarında oturum yoksa JSON 401 (panel JS'i giriş formunu gösterir)."""
     detail = getattr(exc, "detail", "Oturum gerekli.")
     return JSONResponse({"status": "error", "message": detail}, status_code=401)
+
+
+@app.exception_handler(PlanFeatureDisabled)
+async def plan_feature_handler(request: Request, exc: PlanFeatureDisabled):
+    """Plan dışı özellik (PLAN_FEATURES): panel ve uygulama mesajı gösterir, `error` alanıyla ayırt eder."""
+    return JSONResponse(
+        {"status": "error", "error": "plan_feature", "feature": exc.feature, "message": exc.message},
+        status_code=403,
+    )
 
 
 # Yüklenen görseller (ayrı volume) — genel /static bağlamasından ÖNCE tanımlanmalıdır
