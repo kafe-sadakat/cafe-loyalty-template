@@ -303,14 +303,14 @@ def test_manager_preview_mockup_matches_what_is_sent(client):
 # ------------------------------------------------------------------ Y-03: aydınlatma v6
 def test_notice_v6_mentions_cloudflare_without_claiming_legal_basis(client):
     kvkk = _js_const(client.get("/k/kart/").text, "KVKK_TEXT")
-    assert "Metin sürümü: 2026-11-v7" in kvkk
+    assert "Metin sürümü: 2026-12-v8" in kvkk
     assert "Cloudflare, Inc. (ABD)" in kvkk
     assert "IP adresiniz" in kvkk and "yurt dışına aktarım içerebilir" in kvkk
     for forbidden in ("standart sözleşme", "sözleşme imzalan", "yeterlilik kararı", "m.9"):
         assert forbidden not in kvkk, forbidden
     # yeni teyit v6 olarak kayıt altına alınır
     _register("0532 970 60 01")
-    assert _customer_row("5329706001")["consent_version"] == "2026-11-v7"
+    assert _customer_row("5329706001")["consent_version"] == "2026-12-v8"
 
 
 # ------------------------------------------------------------------ Y-10: Sadakat Programı Koşulları

@@ -191,6 +191,22 @@ KVKK_TEXT_V7 = _replace_checked(
     "doğrulamak ve size adınızla hitap etmek için), Profil'den değiştirebileceğiniz görünen ad.\n",
 )
 
+KVKK_TEXT_V8 = _replace_checked(
+    KVKK_TEXT_V7,
+    "• Müşteri işlem: damga, ödül ve hediye kullanım kayıtları ve tarihleri.\n",
+    "• Müşteri işlem: damga, ödül ve hediye kullanım kayıtları ve tarihleri.\n"
+    "• Diğer: doğum tarihiniz.\n",
+)
+KVKK_TEXT_V8 = _replace_checked(
+    KVKK_TEXT_V8,
+    "• Sadakat kartı üyeliğinin kurulması, damga/ödül takibi ve hediyenin teslimi: KVKK m.5/2-c (sözleşmenin "
+    "kurulması ve ifası).\n",
+    "• Sadakat kartı üyeliğinin kurulması, damga/ödül takibi ve hediyenin teslimi: KVKK m.5/2-c (sözleşmenin "
+    "kurulması ve ifası).\n"
+    "• Doğum günü ikramının sunulması ve yılda bir kez verilmesinin denetlenmesi: KVKK m.5/2-c (sadakat hizmetinin "
+    "ifası) ve m.5/2-f (kötüye kullanımın önlenmesi).\n",
+)
+
 # v2 (ADR-23, ZORUNLU kutu; yasal bulunmadığı için ADR-24'te yerini v3'e bıraktı): özelleştirilmemişse v3'e yükseltilir.
 _MARKETING_CONSENT_TEXT_V2 = (
     "AÇIK RIZA VE TİCARİ ELEKTRONİK İLETİ ONAY METNİ\n\n"
@@ -285,8 +301,8 @@ DEFAULT_SETTINGS = {
     "gift_requires_visit": "1",
     # ADR-47: yeni müşteri kaydında ad-soyad zorunlu ("0" = eski davranış: yalnızca telefon, ad otomatik userN)
     "registration_requires_name": "1",
-    "kvkk_text": KVKK_TEXT_V7,
-    "kvkk_version": "2026-11-v7",
+    "kvkk_text": KVKK_TEXT_V8,
+    "kvkk_version": "2026-12-v8",
     "kvkk_contact": "",
     # Veri sorumlusunun tam unvanı + adresi (KVKK m.10/a): aydınlatma metninin sonuna eklenir; müdür panelinden girilir.
     "kvkk_controller": "",
@@ -333,6 +349,9 @@ def default_reward_campaign(brand: str) -> tuple[str, str, str, str]:
 
 def get_connection(db_path: Any = None) -> sqlite3.Connection:
     """SQLite veritabanı bağlantısı açar, WAL modu ve foreign key desteğini etkinleştirir."""
+    if db_path is None:
+        from app.tenancy import get_current_db_path
+        db_path = get_current_db_path()
     if db_path is None:
         import app.config
         db_path = app.config.DB_PATH
@@ -614,6 +633,7 @@ def init_db(db_path: Any = None) -> None:
         cust_cols = _ensure_columns(cursor, "customers", [
             ("phone_e164", "TEXT"),
             ("display_name", "TEXT NULL"),
+            ("birth_date", "TEXT NULL"),
             ("created_at", f"TEXT NOT NULL DEFAULT '{now_iso}'"),
             ("deleted_at", "TEXT NULL"),
             ("push_opt_in", "INTEGER NOT NULL DEFAULT 0"),
@@ -1289,7 +1309,7 @@ def init_db(db_path: Any = None) -> None:
             # Özelleştirilmemiş eski varsayılan (v1/v2) → güncel sürüm; sürüm de güncellenir ki yeni teyitler hangi
             # metne verildiği bilinerek kaydedilsin.
             old_defaults = (_KVKK_TEXT_V1.strip(), KVKK_TEXT_V2.strip(), KVKK_TEXT_V3.strip(), KVKK_TEXT_V4.strip(),
-                            KVKK_TEXT_V5.strip(), KVKK_TEXT_V6.strip())
+                            KVKK_TEXT_V5.strip(), KVKK_TEXT_V6.strip(), KVKK_TEXT_V7.strip())
             if is_legacy_default or not current_kvkk.strip() or current_kvkk.strip() in old_defaults:
                 cursor.execute(
                     "UPDATE settings SET value = ? WHERE key = 'kvkk_text'",

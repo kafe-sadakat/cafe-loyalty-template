@@ -85,7 +85,7 @@ def test_audit_log_has_no_name_and_kvkk_v7(client):
         kvkk = conn.execute("SELECT value FROM settings WHERE key = 'kvkk_text'").fetchone()[0]
         version = conn.execute("SELECT value FROM settings WHERE key = 'kvkk_version'").fetchone()[0]
     assert details and not any("Gizli" in d for d in details)
-    assert "ad-soyad ve cep telefonu numarası (kayıtta istenir" in kvkk and version == "2026-11-v7"
+    assert "ad-soyad ve cep telefonu numarası (kayıtta istenir" in kvkk and version == "2026-12-v8"
     assert "isterseniz ad-soyad" in KVKK_TEXT_V6 and "isterseniz ad-soyad" not in kvkk
 
 

@@ -15,6 +15,21 @@ DATA_DIR = Path(os.getenv("DATA_DIR", "./data")).resolve()
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 DB_PATH = DATA_DIR / "loyalty.db"
+PLATFORM_DB_PATH = DATA_DIR / "platform.db"
+TENANTS_DIR = DATA_DIR / "tenants"
+
+
+def get_platform_admin_key() -> str:
+    """SaaS süper-yönetici API anahtarı (PLATFORM_ADMIN_KEY). Tanımsızsa süper-admin uçları kapalıdır."""
+    return os.getenv("PLATFORM_ADMIN_KEY", "").strip()
+
+
+def get_billing_webhook_secret() -> str:
+    """Ödeme sağlayıcısı (Iyzico / Stripe) abonelik webhook imza anahtarı."""
+    explicit = os.getenv("BILLING_WEBHOOK_SECRET", "").strip()
+    if explicit:
+        return explicit
+    return hmac.new(get_secret_key().encode("utf-8"), b"saas_billing_webhook_v1", "sha256").hexdigest()
 
 # Güvenlik ve oturum gizli anahtarı (varsayılanı yoktur, zorunludur)
 def get_secret_key() -> str:
@@ -182,14 +197,17 @@ def request_public_base(request=None) -> tuple[str, str]:
     İsteğin geldiği alan adına göre (PUBLIC_BASE_URL, PUBLIC_BASE_PATH) çiftini döner.
     Cloudflare Pages (EDGE_DEFAULT_HOST / EDGE_ALLOWED_HOSTS) üzerinden gelen isteklerde uygulama kök yolda ('') çalışır;
     doğrudan sunucu veya test isteklerinde varsayılan (PUBLIC_BASE_URL, PUBLIC_BASE_PATH) döner.
-    Host yalnızca açık izin listesinden (ya da doğru sırla gelen önizleme alt alanından) kabul edilir (G-10).
+    Çoklu işletme (SaaS) kipinde '/t/{slug}' öneki varsa taban yola eklenir.
     """
+    tenant_prefix = ""
+    if request is not None and hasattr(request, "scope"):
+        tenant_prefix = request.scope.get("tenant_prefix") or ""
     default_host = get_edge_default_host()
     if request is not None and edge_trusted(request):
         host = edge_host(request)
         if host in edge_allowed_hosts() or (default_host and host.endswith("." + default_host) and edge_auth_valid(request)):
-            return f"https://{host}", ""
-    return PUBLIC_BASE_URL, PUBLIC_BASE_PATH
+            return f"https://{host}", tenant_prefix
+    return PUBLIC_BASE_URL, f"{PUBLIC_BASE_PATH}{tenant_prefix}"
 
 
 def is_push_enabled() -> bool:

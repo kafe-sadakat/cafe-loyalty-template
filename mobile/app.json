@@ -1,0 +1,51 @@
+{
+  "expo": {
+    "name": "Kafe Sadakat",
+    "slug": "kafe-sadakat",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "sadakat",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#FAF9F7"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.kafesadakat.app",
+      "buildNumber": "1",
+      "usesAppleSignIn": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Kasadaki sadakat QR kodunu okutarak kahve damgası kazanmak ve ücretsiz kahve ödülünüzü teslim almak için kamera erişimi gereklidir.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.kafesadakat.app",
+      "versionCode": 1,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.POST_NOTIFICATIONS"
+      ]
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-apple-authentication",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Kasadaki sadakat QR kodunu okutarak kahve damgası kazanmak için kamera erişimi gereklidir."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#1E4D3F"
+        }
+      ]
+    ],
+    "extra": {
+      "apiBaseUrl": "https://api.kafesadakat.com",
+      "privacyPolicyUrl": "https://api.kafesadakat.com/gizlilik-politikasi"
+    }
+  }
+}
