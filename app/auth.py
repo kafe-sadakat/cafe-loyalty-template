@@ -58,12 +58,16 @@ def password_fingerprint(password_hash: str) -> str:
 
 
 def create_session(role: str, name: str = "", staff_id: Optional[int] = None, pv: str = "", remember: bool = False) -> str:
+    from app.tenancy import get_current_tenant_slug
     payload = {
         "r": role,
         "n": (name or "")[:40],
         "e": int(time.time()) + _lifetime(remember),
         "x": secrets.token_hex(8),
     }
+    tenant_slug = get_current_tenant_slug()
+    if tenant_slug:
+        payload["t"] = tenant_slug
     if staff_id is not None:
         payload["i"] = int(staff_id)
     if pv:
@@ -75,7 +79,7 @@ def create_session(role: str, name: str = "", staff_id: Optional[int] = None, pv
 
 
 def verify_session(token: Optional[str], expected_role: str) -> Optional[dict]:
-    """İmza ve süre geçerliyse {'role','name','staff_id','user_id','pv'} döner; aksi halde None."""
+    """İmza, kiracı (tenant) ve süre geçerliyse {'role','name','staff_id','user_id','pv'} döner; aksi halde None."""
     if not token or "." not in token or len(token) > 4096:
         return None
     payload_b64, _, sig = token.partition(".")
@@ -85,6 +89,9 @@ def verify_session(token: Optional[str], expected_role: str) -> Optional[dict]:
     try:
         payload = json.loads(_unb64(payload_b64).decode("utf-8"))
     except Exception:
+        return None
+    from app.tenancy import get_current_tenant_slug
+    if (payload.get("t") or "") != get_current_tenant_slug():
         return None
     if payload.get("r") != expected_role or int(payload.get("e", 0)) < time.time():
         return None

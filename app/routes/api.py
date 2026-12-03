@@ -1,5 +1,6 @@
 import logging
 from fastapi import APIRouter, Request, Response
+from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from typing import Optional, Dict, Any
@@ -27,6 +28,7 @@ from app.services.loyalty import (
     DEVICE_COOKIE_NAME,
     DEVICE_COOKIE_MAX_AGE
 )
+from app.services.birthday import parse_birth_date
 from app.services.push import (
     subscribe_push,
     subscription_status,
@@ -168,6 +170,10 @@ class RedeemConfirmRequest(BaseModel):
 class DeleteDataRequest(BaseModel):
     phone: str
     device_token: Optional[str] = None
+
+
+class BirthdayRequest(BaseModel):
+    birth_date: str
 
 
 class MeIdentifyRequest(BaseModel):
@@ -657,6 +663,39 @@ def api_me_export(req: DeleteDataRequest, request: Request):
         )
         return {"status": "error", "message": err_msg}
     return {"status": "success", "data": data}
+
+
+@router.post("/me/birthday")
+def api_me_birthday(req: BirthdayRequest, request: Request):
+    """Doğum tarihini müşterinin cihazına bağlı hesabına yalnızca bir kez kaydeder."""
+    try:
+        birth_date = parse_birth_date(req.birth_date).isoformat()
+    except ValueError as exc:
+        return JSONResponse({"status": "error", "message": str(exc)}, status_code=400)
+
+    device_token = resolve_device_token(request)
+    if not device_token:
+        return JSONResponse({"status": "error", "message": "Cihazınız doğrulanamadı."}, status_code=401)
+
+    with get_db(immediate=True) as conn:
+        customer = get_customer_from_cookie(conn, device_token)
+        if not customer:
+            return JSONResponse({"status": "error", "message": "Cihazınız doğrulanamadı."}, status_code=401)
+        if customer.get("birth_date"):
+            return JSONResponse(
+                {"status": "error", "message": "Doğum tarihiniz daha önce kaydedildi ve değiştirilemez."},
+                status_code=409,
+            )
+        conn.execute(
+            "UPDATE customers SET birth_date = ? WHERE id = ? AND birth_date IS NULL",
+            (birth_date, customer["id"]),
+        )
+
+    return {
+        "status": "success",
+        "message": "Doğum tarihiniz kaydedildi. Bu tarih bir daha değiştirilemez.",
+        "birth_date": birth_date,
+    }
 
 
 @router.get("/me/card")

@@ -254,7 +254,7 @@ def get_customer_from_cookie(conn: sqlite3.Connection, device_token: Optional[st
     token_hash = hash_token(device_token.strip())
     cursor = conn.cursor()
     cursor.execute("""
-        SELECT c.id, c.phone_e164, c.display_name, c.created_at, c.deleted_at, c.push_opt_in,
+        SELECT c.id, c.phone_e164, c.display_name, c.birth_date, c.created_at, c.deleted_at, c.push_opt_in,
                COALESCE(c.pwa_bonus_claimed, 0) as pwa_bonus_claimed,
                COALESCE(c.notif_bonus_claimed, 0) as notif_bonus_claimed,
                COALESCE(c.marketing_consent, 0) as marketing_consent
@@ -298,8 +298,8 @@ WELCOME_LOCKED_MESSAGE = (
 # ---------------------------------------------------------------------------
 # ADR-39: rastgele numarayla kayıt olup hediye toplamaya karşı koruma
 # ---------------------------------------------------------------------------
-# Tek seferlik hediye damgaları (kayıt / uygulama yükleme / bildirim): gerçek alışveriş damgası değildir
-GIFT_SOURCES = ("welcome", "bonus_pwa", "bonus_notif")
+# Hediye damgaları (kayıt / uygulama / bildirim / doğum günü): gerçek alışveriş damgası değildir
+GIFT_SOURCES = ("welcome", "bonus_pwa", "bonus_notif", "birthday")
 GIFT_PENDING_NOTE = "ilk ziyaretinde kasadaki ilk damganla birlikte kartına eklenecek 🎁"
 WELCOME_PENDING_MESSAGE = "Hoş geldin! Kayıt hediyen (+1 damga) " + GIFT_PENDING_NOTE
 NEW_ACCOUNT_IP_LIMIT = 15          # aynı IP'den saatte en fazla bu kadar YENİ hesap (kafe Wi-Fi'ı ortak IP'dir: cömert)
@@ -702,7 +702,7 @@ def issue_stamp(
 ) -> tuple[bool, int, str]:
     """
     Tek bir damga ekler; ödüle bağlanmamış damga sayısı hedefe ulaştıysa aynı işlemde ödül bileti üretir.
-    `source` (qr | welcome | bonus_pwa | bonus_notif | staff | admin | campaign) ve `actor` (kullanıcı adı) aylık
+    `source` (qr | welcome | bonus_pwa | bonus_notif | birthday | staff | admin | campaign) ve `actor` (kullanıcı adı) aylık
     rapor içindir; `note` ödüllü kampanya damgasında kampanya adıdır.
     Dönüş: (ödül_açıldı_mı, damga_hedefi, ödül_adı)
     """
@@ -1951,6 +1951,7 @@ def export_customer_data(
             "display_name": row["display_name"],
             "phone": phone_e164,
             "registered_at": row["created_at"],
+            "birth_date": row["birth_date"],
         },
         "consents": {
             "privacy_notice_read_at": row["kvkk_read_at"],
@@ -2001,7 +2002,7 @@ def anonymize_customer(
     cursor.execute(
         """
         UPDATE customers
-        SET phone_e164 = ?, display_name = ?, deleted_at = ?, push_opt_in = 0, push_permission_at = NULL,
+        SET phone_e164 = ?, display_name = ?, birth_date = NULL, deleted_at = ?, push_opt_in = 0, push_permission_at = NULL,
             marketing_consent = 0, marketing_consent_at = NULL, kvkk_read_at = NULL, explicit_consent_at = NULL,
             consent_ip = NULL, consent_version = NULL, consent_source = NULL,
             marketing_consent_version = NULL, marketing_consent_channel = NULL, marketing_consent_ip = NULL,

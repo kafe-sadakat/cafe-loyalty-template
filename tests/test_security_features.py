@@ -68,7 +68,7 @@ def test_new_customer_needs_only_aydinlatma_ack_and_consent_is_optional(client):
     assert r.json()["status"] == "success"
     with get_db() as conn:
         c = conn.execute("SELECT * FROM customers").fetchone()
-        assert c["kvkk_read_at"] and c["consent_ip"] and c["consent_version"] == "2026-11-v7"
+        assert c["kvkk_read_at"] and c["consent_ip"] and c["consent_version"] == "2026-12-v8"
         assert c["explicit_consent_at"] is None and c["marketing_consent"] == 0
 
 

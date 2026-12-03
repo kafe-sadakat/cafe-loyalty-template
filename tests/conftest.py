@@ -16,6 +16,7 @@ from app.utils import hash_token
 
 from app import config as app_config
 from app.db import init_db, get_db, set_setting
+from app.platform_db import init_platform_db
 from app.main import app
 
 
@@ -23,12 +24,17 @@ from app.main import app
 def setup_test_db(tmp_path, monkeypatch):
     """Her test için izole, geçici bir SQLite veritabanı kurar ve demo mühürleri tohumlar."""
     test_db = tmp_path / "test_loyalty.db"
+    test_platform_db = tmp_path / "test_platform.db"
+    test_tenants_dir = tmp_path / "tenants"
     monkeypatch.setattr(app_config, "DB_PATH", test_db)
+    monkeypatch.setattr(app_config, "PLATFORM_DB_PATH", test_platform_db)
+    monkeypatch.setattr(app_config, "TENANTS_DIR", test_tenants_dir)
 
     # Tabloları oluştur ve hız sınırlayıcı (rate limit) belleğini sıfırla
     from app.utils import _rate_limits
     _rate_limits.clear()
     init_db()
+    init_platform_db()
 
     # Demo mühür ve personel kartı tohumla
     with get_db(immediate=True) as conn:

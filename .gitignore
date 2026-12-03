@@ -55,3 +55,12 @@ update_tests.py
 app/static/uploads/*
 !app/static/uploads/.gitkeep
 tools/node_modules/
+
+# Mobil Uygulama (React Native / Expo)
+mobil/
+mobile/node_modules/
+mobile/.expo/
+mobile/dist/
+mobile/web-build/
+mobile/ios/
+mobile/android/

@@ -918,6 +918,19 @@ def update_settings_admin(
             set_setting(conn, key, str(value).strip())
 
     log_audit(conn, "admin", "settings_updated", "İşletme ayarları güncellendi.")
+    from app.tenancy import get_current_tenant_slug
+    tenant_slug = get_current_tenant_slug()
+    if tenant_slug:
+        from app.db import get_all_settings, run_after_commit
+        snapshot = get_all_settings(conn)
+
+        def _sync_platform(_db_path):
+            from app.platform_db import get_platform_db, sync_tenant_branding_from_settings
+            with get_platform_db(immediate=True) as pconn:
+                sync_tenant_branding_from_settings(pconn, tenant_slug, snapshot)
+
+        if not run_after_commit(conn, _sync_platform):
+            _sync_platform(None)
     return True, None
 
 

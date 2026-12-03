@@ -53,7 +53,7 @@ def test_notice_v5_describes_actual_processing(client):
     from app.db import KVKK_TEXT_V4, KVKK_TEXT_V5
     assert KVKK_TEXT_V5 != KVKK_TEXT_V4
     kvkk = _js_const(client.get("/k/kart/").text, "KVKK_TEXT")
-    for needle in ("Metin sürümü: 2026-11-v7", "olası kötüye kullanım", "sadakat_stamp_hold", "m1_notif_offer_dismissed",
+    for needle in ("Metin sürümü: 2026-12-v8", "olası kötüye kullanım", "sadakat_stamp_hold", "m1_notif_offer_dismissed",
                    "loyalty_device_token", "Verilerimi İndir", "anahtarlı özeti (HMAC)"):
         assert needle in kvkk, needle
     assert "kabul ediyorum" not in kvkk.lower()
@@ -191,7 +191,7 @@ def test_export_my_data_returns_only_own_records(client):
     assert r["status"] == "success"
     d = r["data"]
     assert d["profile"]["phone"] == PHONE_E164 and d["consents"]["marketing_consent"] is True
-    assert d["consents"]["marketing_consent_text_version"] == "2026-11-v4" and d["consents"]["privacy_notice_version"] == "2026-11-v7"
+    assert d["consents"]["marketing_consent_text_version"] == "2026-11-v4" and d["consents"]["privacy_notice_version"] == "2026-12-v8"
     assert len(d["stamps"]) >= 1 and set(d["stamps"][0]) == {"created_at", "source", "note", "voided_at", "voided_reason"}
     blob = json.dumps(d, ensure_ascii=False)
     assert "905329003344" not in blob and "fraud" not in blob and "flag_note" not in blob and "device_hash" not in blob

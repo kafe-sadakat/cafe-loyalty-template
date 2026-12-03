@@ -209,7 +209,7 @@ def test_aydinlatma_v4_is_separate_from_consent_text_and_has_required_sections(c
     html = client.get("/k/kart/").text
     kvkk = _js_const(html, "KVKK_TEXT")
     for section in ("1. Veri Sorumlusu", "Hukuki Sebepler", "4. Toplama Yöntemi", "5. Aktarım",
-                    "6. Saklama Süreleri", "7. Çerezler", "8. Haklarınız (KVKK m.11)", "m.5/2-c", "Metin sürümü: 2026-11-v7"):
+                    "6. Saklama Süreleri", "7. Çerezler", "8. Haklarınız (KVKK m.11)", "m.5/2-c", "Metin sürümü: 2026-12-v8"):
         assert section in kvkk, section
     assert "kabul ediyorum" not in kvkk.lower()   # aydınlatma metni rıza/kabul içermez (2026/347)
     # ADR-24: açık rıza hizmet şartı değil (yasal), ret yolu güncel anahtar adıyla yazılı
@@ -240,9 +240,9 @@ def test_controller_identity_appended_and_editable(client):
 
 def test_old_default_texts_are_upgraded_but_custom_text_kept(client):
     from app.db import (_KVKK_TEXT_V1, _MARKETING_CONSENT_TEXT_V1, _MARKETING_CONSENT_TEXT_V2, _MARKETING_CONSENT_TEXT_V3,
-                        KVKK_TEXT_V2, KVKK_TEXT_V3, KVKK_TEXT_V4, KVKK_TEXT_V5, KVKK_TEXT_V6, KVKK_TEXT_V7,
+                        KVKK_TEXT_V2, KVKK_TEXT_V3, KVKK_TEXT_V4, KVKK_TEXT_V5, KVKK_TEXT_V6, KVKK_TEXT_V7, KVKK_TEXT_V8,
                         MARKETING_CONSENT_TEXT, init_db)
-    assert KVKK_TEXT_V7 != KVKK_TEXT_V6 != KVKK_TEXT_V5 != KVKK_TEXT_V4 != KVKK_TEXT_V2 and KVKK_TEXT_V3 != KVKK_TEXT_V2   # .replace() zincirleri sessizce boşa düşmedi
+    assert KVKK_TEXT_V8 != KVKK_TEXT_V7 != KVKK_TEXT_V6 != KVKK_TEXT_V5 != KVKK_TEXT_V4 != KVKK_TEXT_V2 and KVKK_TEXT_V3 != KVKK_TEXT_V2   # .replace() zincirleri sessizce boşa düşmedi
     assert MARKETING_CONSENT_TEXT != _MARKETING_CONSENT_TEXT_V3   # v4 .replace() boşa düşmedi
     assert MARKETING_CONSENT_TEXT != _MARKETING_CONSENT_TEXT_V2 != _MARKETING_CONSENT_TEXT_V1
     for old_text, old_version, old_mkt in ((_KVKK_TEXT_V1, "2026-11-v1", _MARKETING_CONSENT_TEXT_V1),
@@ -259,7 +259,7 @@ def test_old_default_texts_are_upgraded_but_custom_text_kept(client):
         init_db()
         with get_db() as conn:
             value = lambda k: conn.execute("SELECT value FROM settings WHERE key = ?", (k,)).fetchone()[0]  # noqa: E731
-            assert value("kvkk_text") == KVKK_TEXT_V7 and value("kvkk_version") == "2026-11-v7"
+            assert value("kvkk_text") == KVKK_TEXT_V8 and value("kvkk_version") == "2026-12-v8"
             assert value("marketing_consent_text") == MARKETING_CONSENT_TEXT and value("marketing_consent_version") == "2026-11-v4"
     with get_db(immediate=True) as conn:
         set_setting(conn, "kvkk_text", "Özel metin")

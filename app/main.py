@@ -9,9 +9,11 @@ from fastapi.staticfiles import StaticFiles
 import app.config as app_config
 from app.config import get_secret_key
 from app.db import init_db, get_db
-from app.routes import customer, api, manager, staff, panels, display
+from app.platform_db import init_platform_db
+from app.routes import customer, api, manager, staff, panels, display, saas, mobile
 from app.services.directus_sync import sync_all_sqlite_to_directus
 from app.services.retention import run_retention
+from app.tenancy import TenancyMiddleware
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -54,8 +56,9 @@ async def _retention_loop() -> None:
 async def lifespan(app: FastAPI):
     # Zorunlu SECRET_KEY kontrolü
     get_secret_key()
-    # Uygulama açılışında SQLite tablolarını, migration'ları ve varsayılan ayarları hazırla
+    # Uygulama açılışında SQLite tablolarını, migration'ları, SaaS platform DB'sini ve varsayılan ayarları hazırla
     init_db()
+    init_platform_db()
     Path(app_config.UPLOAD_DIR).mkdir(parents=True, exist_ok=True)
     # Mevcut SQLite müşterilerini ve kampanyalarını PostgreSQL Directus ile senkronize et
     try:
@@ -126,8 +129,8 @@ app = FastAPI(
     redoc_url=None,
     openapi_url=None,
 )
-# Güvenlik başlıkları ara katmanından ÖNCE eklenir → onun içinde çalışır: /k öneki kırpılmış yolu görür, 413 yanıtı da
-# güvenlik başlıklarını alır.
+# Güvenlik başlıkları ara katmanından ÖNCE eklenir → onun içinde çalışır; TenancyMiddleware en dışta çalışarak
+# /t/{slug}/... yollarını ve kiracı veritabanı bağlamını çözümler.
 app.add_middleware(BodySizeLimitMiddleware)
 
 
@@ -146,6 +149,26 @@ async def add_security_headers(request: Request, call_next):
         if "raw_path" in request.scope:
             request.scope["raw_path"] = stripped.encode("utf-8")
 
+    origin = (request.headers.get("origin") or "").strip().rstrip("/")
+    is_local_preview = origin in ("http://localhost:8081", "http://127.0.0.1:8081", "http://localhost:8082", "http://127.0.0.1:8082")
+
+    if path.startswith("/api/v1/mobile/") or (is_local_preview and ("/api/" in path or path.endswith("/manifest.webmanifest"))):
+        allow_origin = origin if is_local_preview else "*"
+        if request.method == "OPTIONS":
+            from fastapi.responses import Response
+            return Response(
+                status_code=204,
+                headers={
+                    "Access-Control-Allow-Origin": allow_origin,
+                    "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
+                    "Access-Control-Allow-Headers": "Accept, Authorization, Content-Type, X-Device-Token, X-Tenant-Slug",
+                },
+            )
+        response = await call_next(request)
+        response.headers["Access-Control-Allow-Origin"] = allow_origin
+        response.headers["Access-Control-Allow-Headers"] = "Accept, Authorization, Content-Type, X-Device-Token, X-Tenant-Slug"
+        return response
+
     response = await call_next(request)
 
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -159,6 +182,10 @@ async def add_security_headers(request: Request, call_next):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
     return response
+
+
+# TenancyMiddleware en son eklenir → Starlette yığınında EN DIŞ katmanda çalışır ve /t/{slug}/... yollarını önce çözümler.
+app.add_middleware(TenancyMiddleware)
 
 
 @app.exception_handler(401)
@@ -179,6 +206,9 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.mount("/k/static", StaticFiles(directory=STATIC_DIR), name="static_k")
 
 # Rotaları ekle
+app.include_router(saas.router)
+app.include_router(mobile.router)
+app.include_router(mobile.legal_page_router)
 app.include_router(customer.router)
 app.include_router(api.router)
 app.include_router(manager.router)
