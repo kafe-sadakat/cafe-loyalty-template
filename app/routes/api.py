@@ -1,12 +1,14 @@
 import logging
-from fastapi import APIRouter, File, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Request, Response, UploadFile
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from typing import Optional, Dict, Any
 from app import auth as panel_auth
 from app.config import (
-    DEFAULT_BUSINESS_NAME, enabled_social_providers, get_vapid_settings, is_push_enabled, social_nonce_required,
+    DEFAULT_BUSINESS_NAME, enabled_social_providers, get_plan_features, get_vapid_settings, is_push_enabled,
+    social_nonce_required,
 )
+from app.services.plan_features import require_feature
 from app.db import get_db
 from app.services.loyalty import (
     ConsentRequired,
@@ -271,6 +273,8 @@ def api_home_data(request: Request, response: Response):
         data["auth_providers"] = enabled_social_providers()
         # SMS'siz kipte telefonla girişte 4 haneli PIN (docs/PIN.md): uygulama Profil'de "PIN" bölümünü gösterir
         data["pin_enabled"] = pin_service.is_enabled()
+        # Abonelik planındaki özellikler (PLAN_FEATURES): uygulama plan dışı bölümleri (ör. öğrenci belgesi) gizler
+        data["plan_features"] = sorted(get_plan_features())
         return data
 
 
@@ -821,7 +825,7 @@ def api_me_export(req: DeleteDataRequest, request: Request):
 _STUDENT_DEVICE_MSG = "Öğrenci doğrulaması için önce işletme hesabınızla giriş yapın."
 
 
-@router.get("/me/student-verification")
+@router.get("/me/student-verification", dependencies=[Depends(require_feature("student"))])
 def api_student_verification_status(request: Request):
     """Öğrenci hesabı doğrulama durumu: none | pending | approved | rejected | expired."""
     with get_db() as conn:
@@ -831,7 +835,7 @@ def api_student_verification_status(request: Request):
         return {"status": "success", "verification": student_verification.get_status(conn, customer["id"])}
 
 
-@router.post("/me/student-verification")
+@router.post("/me/student-verification", dependencies=[Depends(require_feature("student"))])
 async def api_student_verification_submit(request: Request, file: UploadFile = File(...)):
     """
     Öğrenci belgesi yükleme (multipart `file`: JPG/PNG/WEBP veya PDF, en fazla 5 MB). Kimlik: X-Device-Token / çerez.

@@ -62,3 +62,6 @@ services:
       - DIRECTUS_ADMIN_EMAIL=${DIRECTUS_ADMIN_EMAIL:-}
       - DIRECTUS_ADMIN_PASSWORD=${DIRECTUS_ADMIN_PASSWORD:-}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
+      # Abonelik planı özellikleri (docs/PLAN_FEATURES.md): all (varsayılan) | none | nfc,push,student,reports
+      - PLAN_FEATURES=${PLAN_FEATURES:-all}
+      - PLAN_UPGRADE_URL=${PLAN_UPGRADE_URL:-}

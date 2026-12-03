@@ -11,7 +11,17 @@
     {% if badge_id %}<span id="{{ badge_id }}" class="side-badge shrink-0 ml-auto">—</span>{% endif %}
   </button>
   {%- endmacro %}
+  {# PLAN_FEATURES: planda olmayan bölüm DOM'da kalır (JS kırılmasın) ama gizlenir; yerine kilit kartı görünür #}
+  {% macro plan_attr(feature) -%}{% if feature not in plan_features %} data-plan-locked="{{ feature }}"{% endif %}{%- endmacro %}
+  {% macro plan_lock(feature) -%}
+  {% if feature not in plan_features %}<div class="plan-lock" role="note"><span aria-hidden="true">🔒</span><span><strong>{{ plan_feature_labels[feature] }}</strong> mevcut planınızda yok.{% if plan_upgrade_url %} <a href="{{ plan_upgrade_url }}" target="_blank" rel="noopener">Planı yükselt</a>{% else %} Planınızı abonelik hesabınızdan yükseltebilirsiniz.{% endif %}</span></div>{% endif %}
+  {%- endmacro %}
   {% include "_panel_head.html" %}
+  <style>
+    [data-plan-locked] > :not(.plan-lock) { display: none !important; }
+    .plan-lock { display: flex; gap: .6rem; align-items: flex-start; padding: 1rem 1.1rem; border-radius: 12px; background: #FFF6E5; color: #7A4B00; border: 1px solid #F2DDB0; font-size: .95rem; line-height: 1.45; }
+    .plan-lock a { color: inherit; font-weight: 700; text-decoration: underline; }
+  </style>
   <script>try { if (localStorage.getItem("bb-mudur-sidebar") === "hidden") document.documentElement.classList.add("mudur-side-hidden"); } catch (e) {}</script>
 </head>
 <body class="bg-surface font-body-md text-on-surface antialiased">
@@ -507,7 +517,8 @@
 <!-- ========================================== -->
 <!-- TAB D: WEB PUSH BİLDİRİMLERİ -->
 <!-- ========================================== -->
-<div class="tab-pane hidden flex flex-col gap-space-lg" id="tab-push">
+<div class="tab-pane hidden flex flex-col gap-space-lg" id="tab-push"{{ plan_attr('push') }}>
+  {{ plan_lock('push') }}
   <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg">
     <!-- Push Notification Form (7 Cols) -->
     <div class="lg:col-span-7 bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-md">
@@ -714,7 +725,8 @@
     <div id="quick-results" class="flex flex-col gap-2"></div>
   </div>
   <!-- Öğrenci hesabı doğrulaması: mobil uygulamada Hesabım › Dosya Seç ile gönderilen belgeler -->
-  <div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm" id="card-student-docs">
+  <div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm" id="card-student-docs"{{ plan_attr('student') }}>
+    {{ plan_lock('student') }}
     <div class="flex items-center justify-between pb-space-sm mb-space-sm gap-2 flex-wrap">
       <div class="flex items-center gap-space-sm">
         <h3 class="font-headline-sm text-headline-sm text-on-surface">🎓 Öğrenci Belgeleri</h3>
@@ -959,7 +971,8 @@
     </div>
     <p class="font-body-sm text-body-sm sec-muted" style="margin:0">Buradaki ekran ve etiketler sabit QR modunda da çalışır; hazırlayıp deneyebilir, hazır olunca yukarıdaki <strong>QR Çalışma Modu</strong>'ndan “Yenilenen QR'a Geç”e dokunabilirsiniz.</p>
     <div class="sec-grid">
-      <div class="sec-box">
+      <div class="sec-box"{{ plan_attr('nfc') }}>
+        {{ plan_lock('nfc') }}
         <h3 class="font-label-lg text-label-lg text-on-surface font-semibold" style="margin:0">📶 NFC: NTAG 424 DNA etiketi</h3>
         <ol class="sec-muted">
           <li>Etikete şu adresi <strong>SUN</strong> ayarıyla yazın; sıfırların yerine etiket her dokunuşta yeni değer koyar: <code id="sec-nfc-template">…</code></li>
@@ -1061,7 +1074,8 @@
     </div>
 
     <!-- Aylık rapor: Giriş Bilgilerim kartının yanında (geniş ekranda yan yana, dar ekranda alt alta) -->
-    <div class="bb-card bg-surface-container-lowest rounded-xl p-space-lg flex flex-col gap-space-md" id="card-report">
+    <div class="bb-card bg-surface-container-lowest rounded-xl p-space-lg flex flex-col gap-space-md" id="card-report"{{ plan_attr('reports') }}>
+      {{ plan_lock('reports') }}
       <h2 class="font-headline-sm text-headline-sm text-on-surface">📊 Aylık Geçmiş &amp; İşlem Raporu İndir</h2>
       <div class="grid grid-cols-1 gap-space-md">
         <div>
@@ -1249,6 +1263,9 @@
     function ico(name, cls) {
       return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="' + (cls || "w-4 h-4") + '" aria-hidden="true">' + (ICO[name] || "") + "</svg>";
     }
+    // Abonelik planındaki özellikler (PLAN_FEATURES): planda olmayan özelliğin verisi hiç istenmez
+    const PLAN_FEATURES = new Set({{ plan_features|tojson }});
+    const planOn = (feature) => PLAN_FEATURES.has(feature);
 
     function switchTab(target) {
       // data-tab-target tam id ("tab-menu") geçebilir; ham adı ("menu") standart al
@@ -2347,6 +2364,7 @@
     }
 
     async function refreshAudienceCounts() {
+      if (!planOn("push")) return;
       const keys = ["all", "almost_there", "unclaimed_rewards", "inactive_30d"].concat(rewardCampaigns().map((c) => "campaign:" + c.id));
       for (const k of keys) {
         api("api/admin/push/preview?audience=" + encodeURIComponent(k)).then((res) => {
@@ -2371,6 +2389,7 @@
 
     async function sendPushNotification(e) {
       e.preventDefault();
+      if (!planOn("push")) return;
       const btn = document.getElementById("btn-send-push");
       const title = document.getElementById("push-title-input").value.trim();
       const body = document.getElementById("push-body-input").value.trim();
@@ -2708,6 +2727,7 @@
 
     // ---------- Öğrenci belgeleri (Hesabım › Dosya Seç) ----------
     async function loadStudentDocs() {
+      if (!planOn("student")) return;
       const res = await api("api/admin/student-verifications");
       renderStudentDocs(res.status === "success" ? (res.items || []) : []);
     }
@@ -3095,6 +3115,7 @@
 
     // ---------- Aylık geçmiş raporu (Excel / PDF) ----------
     async function loadReportPeriods() {
+      if (!planOn("reports")) return;
       const sel = document.getElementById("report-month");
       if (sel.dataset.ready) return;
       const res = await api("api/admin/reports/months");

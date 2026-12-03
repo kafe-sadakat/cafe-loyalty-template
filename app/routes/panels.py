@@ -21,6 +21,7 @@ from app.config import DEFAULT_BUSINESS_NAME
 from app.db import get_all_settings, get_db
 from app.services import security
 from app.services.accounts import authenticate_user, is_legacy_default_password
+from app.services.plan_features import panel_context as plan_panel_context
 from app.services.push import CAMPAIGN_OPTOUT_HINT
 from app.utils import check_rate_limit, rate_limit_blocked, rate_limit_clear, rate_limit_record
 
@@ -96,6 +97,7 @@ def _render(request: Request, template: str, role: str, session: dict | None) ->
         "session_name": (session or {}).get("name", ""),
         "static_qr_stamps": (settings.get("static_qr_stamps", "1") or "1").strip() != "0",
         "campaign_optout_hint": CAMPAIGN_OPTOUT_HINT,   # ADR-36: kampanya bildirimi önizlemesi gönderilenle aynı satırı gösterir
+        **plan_panel_context(),   # PLAN_FEATURES: kilitli bölümler kilit kartı gösterir
     }
     page = template if session else "panel_login.html"
     html = jinja_env.get_template(page).render(ctx)

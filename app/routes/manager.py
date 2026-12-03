@@ -21,6 +21,8 @@ from app.services import activity, nfc_sun, qr_displays, reports, stamp_codes, s
 from app.services import otp as otp_service
 from app.services import pin as pin_service
 from app.services import security
+from app.services.plan_features import PlanFeatureDisabled, require_feature
+from app.config import feature_enabled
 from app.services.admin import (
     admin_add_stamp,
     admin_create_customer,
@@ -581,14 +583,14 @@ def campaign_participant_review(campaign_id: int, customer_id: int, req: Partici
 
 
 # ---------------------------------------------------------------- öğrenci doğrulaması
-@router.get("/student-verifications")
+@router.get("/student-verifications", dependencies=[Depends(require_feature("student"))])
 def student_verifications_list(status: str = Query("pending")):
     """Öğrenci belgesi gönderen müşteriler (varsayılan: incelenmeyi bekleyenler, en eski önce)."""
     with get_db() as conn:
         return {"status": "success", "items": student_verification.list_for_review(conn, status)}
 
 
-@router.get("/student-verifications/{verification_id}/document")
+@router.get("/student-verifications/{verification_id}/document", dependencies=[Depends(require_feature("student"))])
 def student_verification_document(verification_id: int, request: Request):
     """Bekleyen öğrenci belgesini indirir (yalnızca müdür; tarayıcıda çalıştırılmaz, önbelleğe alınmaz)."""
     with get_db() as conn:
@@ -607,7 +609,7 @@ def student_verification_document(verification_id: int, request: Request):
     )
 
 
-@router.post("/student-verifications/{verification_id}/review")
+@router.post("/student-verifications/{verification_id}/review", dependencies=[Depends(require_feature("student"))])
 def student_verification_review(verification_id: int, req: ParticipantReviewIn, request: Request):
     """'approve' → öğrenci hesabı onaylanır; 'reject' → reddedilir (müşteri yeni belge gönderebilir). Belge silinir."""
     with get_db(immediate=True) as conn:
@@ -777,6 +779,8 @@ def stamp_security(request: Request):
 
 @router.post("/stamp-security")
 def stamp_security_update(req: StampSecurityIn, request: Request):
+    if (req.nfc_meta_key is not None or req.nfc_file_key is not None) and not feature_enabled("nfc"):
+        raise PlanFeatureDisabled("nfc")
     with get_db(immediate=True) as conn:
         err = nfc_sun.save_keys(conn, req.nfc_meta_key, req.nfc_file_key)
         if err:
@@ -792,7 +796,7 @@ def stamp_security_update(req: StampSecurityIn, request: Request):
         return {**_stamp_security_payload(conn, request), "message": "Kaydedildi."}
 
 
-@router.post("/nfc-tags/{tag_id}")
+@router.post("/nfc-tags/{tag_id}", dependencies=[Depends(require_feature("nfc"))])
 def nfc_tag_update(tag_id: int, req: NfcTagIn, request: Request):
     """Etiket adı / etkin-devre dışı. Etiket silinmez (sayaç kaydı korunur)."""
     with get_db(immediate=True) as conn:
@@ -839,7 +843,7 @@ def qr_display_revoke(display_id: int, request: Request):
 
 
 # ---------------------------------------------------------------- aylık geçmiş raporu (Excel / PDF)
-@router.get("/reports/months")
+@router.get("/reports/months", dependencies=[Depends(require_feature("reports"))])
 def report_months():
     with get_db() as conn:
         return {"status": "success", "periods": reports.available_periods(conn)}
@@ -854,7 +858,7 @@ def _report_filename_prefix(business_name: str) -> str:
     return slug or "Sadakat"
 
 
-@router.get("/reports/monthly-export")
+@router.get("/reports/monthly-export", dependencies=[Depends(require_feature("reports"))])
 def report_monthly_export(request: Request, fmt: str = Query("xlsx", alias="format"), month: str = ""):
     """
     Aylık rapor indirir: format=xlsx|pdf, month=YYYY-MM | last30 | all (boşsa bu ay).
@@ -882,13 +886,13 @@ def report_monthly_export(request: Request, fmt: str = Query("xlsx", alias="form
 
 
 # ---------------------------------------------------------------- bildirim
-@router.get("/push/preview")
+@router.get("/push/preview", dependencies=[Depends(require_feature("push"))])
 def push_preview(audience: str = "all"):
     with get_db() as conn:
         return preview_campaign(conn, audience=audience)
 
 
-@router.post("/push/send")
+@router.post("/push/send", dependencies=[Depends(require_feature("push"))])
 def push_send(req: PushSend, request: Request):
     """Kampanya bildirimi: kısıtlamasız (sessiz saat/24 saat sınırı yok); yalnızca onaylı abonelere gider."""
     if not check_rate_limit(f"push_send_{auth.client_ip(request)}", max_requests=30, window_seconds=60):
@@ -902,7 +906,7 @@ def push_send(req: PushSend, request: Request):
         )
 
 
-@router.post("/push/test")
+@router.post("/push/test", dependencies=[Depends(require_feature("push"))])
 def push_test(req: PushTest, request: Request):
     """Yalnızca verilen (kendi cihazının) endpoint'ine test bildirimi yollar."""
     if not req.endpoint:

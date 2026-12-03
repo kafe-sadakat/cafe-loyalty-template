@@ -253,6 +253,55 @@ def get_pin_mode() -> str:
     return mode if mode in PIN_MODES else "required"
 
 
+# --- Plan özellikleri (SaaS aboneliği, docs/PLAN_FEATURES.md) ----------------------------------------------------------
+# PLAN_FEATURES=all (VARSAYILAN, değişken yoksa da): her özellik açık — kendi sunucusunu kuran işletme etkilenmez.
+# Abonelik hizmetinde sunucu hazırlayıcı plana göre yazar: Başlangıç → none, Profesyonel → nfc,push,student,reports.
+# Kapalı özelliğin uçları 403 döner ({"error": "plan_feature"}), panel bölümü kilit kartı gösterir. Değer her çağrıda
+# ortamdan okunur; geçersiz ad açılışta reddedilir (validate_plan_features).
+PLAN_FEATURE_LABELS = {
+    "nfc": "NFC etiketle damga",
+    "push": "Bildirim kampanyaları",
+    "student": "Öğrenci belgesi doğrulama",
+    "reports": "Excel / PDF raporlar",
+}
+PLAN_FEATURE_NAMES = tuple(PLAN_FEATURE_LABELS)
+
+
+def _plan_feature_tokens() -> list[str]:
+    return [t.strip() for t in os.getenv("PLAN_FEATURES", "").lower().split(",") if t.strip()]
+
+
+def get_plan_features() -> frozenset[str]:
+    tokens = _plan_feature_tokens()
+    if not tokens or tokens == ["all"]:
+        return frozenset(PLAN_FEATURE_NAMES)
+    if tokens == ["none"]:
+        return frozenset()
+    return frozenset(t for t in tokens if t in PLAN_FEATURE_LABELS)
+
+
+def feature_enabled(name: str) -> bool:
+    return name in get_plan_features()
+
+
+def get_plan_upgrade_url() -> str:
+    """Kilit kartındaki "Planı yükselt" bağlantısı (abonelik hesabı sayfası). Boşsa bağlantı gösterilmez."""
+    url = os.getenv("PLAN_UPGRADE_URL", "").strip()
+    return url if url.startswith(("https://", "http://")) else ""
+
+
+def validate_plan_features() -> None:
+    tokens = _plan_feature_tokens()
+    if tokens in ([], ["all"], ["none"]):
+        return
+    unknown = [t for t in tokens if t not in PLAN_FEATURE_LABELS]
+    if unknown:
+        raise RuntimeError(
+            f"PLAN_FEATURES geçersiz: {', '.join(unknown)}. Geçerli değerler: all (varsayılan) | none | "
+            f"virgülle {', '.join(PLAN_FEATURE_NAMES)}."
+        )
+
+
 # --- Tek kullanımlık SMS kodu (OTP) — yeni cihaz doğrulaması (docs/OTP.md) ---------------------------------------------
 # OTP_MODE=off (VARSAYILAN): davranış bu özellikten önceki gibidir (geriye dönük uyumluluk: güncellemeyi çeken kurulumda
 # müşteri dışarıda kalmaz). OTP_MODE=new_device: KAYITLI bir numara, o müşteriye bağlı OLMAYAN bir cihazdan girilirse
