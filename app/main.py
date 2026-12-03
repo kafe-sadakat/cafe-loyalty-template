@@ -33,6 +33,19 @@ CONTENT_SECURITY_POLICY = (
     "frame-ancestors 'none'"
 )
 
+# docs/LOCATION.md: YALNIZCA müdür paneli sayfasında işletme konumu seçilirken OpenStreetMap harita karoları yüklenir ve
+# "Konumumu kullan" için tarayıcı konumu istenir. Müşteri sayfaları ve diğer paneller yukarıdaki sıkı kuralla kalır.
+MAP_TILE_ORIGIN = "https://tile.openstreetmap.org"
+MANAGER_CONTENT_SECURITY_POLICY = CONTENT_SECURITY_POLICY.replace(
+    "img-src 'self' data: blob:;", f"img-src 'self' data: blob: {MAP_TILE_ORIGIN};"
+)
+DEFAULT_PERMISSIONS_POLICY = "camera=(self), microphone=(), geolocation=()"
+MANAGER_PERMISSIONS_POLICY = "camera=(self), microphone=(), geolocation=(self)"
+
+
+def _is_manager_page(path: str) -> bool:
+    return path.rstrip("/") == "/mudur"
+
 
 def _retention_pass() -> None:
     """KVKK saklama/imha görevinin tek turu (ayrı iş parçacığında çalışır; hata uygulamayı durdurmaz)."""
@@ -157,8 +170,11 @@ async def add_security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Strict-Transport-Security"] = "max-age=31536000"
     response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
-    response.headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()"
-    response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
+    manager_page = _is_manager_page(request.scope.get("path", ""))
+    response.headers["Permissions-Policy"] = MANAGER_PERMISSIONS_POLICY if manager_page else DEFAULT_PERMISSIONS_POLICY
+    response.headers["Content-Security-Policy"] = (
+        MANAGER_CONTENT_SECURITY_POLICY if manager_page else CONTENT_SECURITY_POLICY
+    )
     if not path.startswith("/static") and not path.startswith("/k/static"):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"

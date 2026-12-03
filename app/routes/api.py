@@ -5,9 +5,10 @@ from pydantic import BaseModel
 from typing import Optional, Dict, Any
 from app import auth as panel_auth
 from app.config import (
-    DEFAULT_BUSINESS_NAME, enabled_social_providers, get_vapid_settings, is_push_enabled, social_nonce_required,
+    DEFAULT_BUSINESS_NAME, enabled_social_providers, get_vapid_settings, is_push_enabled, request_public_base,
+    social_nonce_required,
 )
-from app.db import get_db
+from app.db import get_all_settings, get_db
 from app.services.loyalty import (
     ConsentRequired,
     CONSENT_REQUIRED_MSG,
@@ -37,7 +38,9 @@ from app.services.push import (
 )
 from app.services.campaign_rewards import join_campaign, submit_campaign
 from app.services import otp as otp_service, security, stamp_codes, student_verification
+from app.services import location as location_service, nfc_sun
 from app.services import pin as pin_service
+from app.services.guest_page import asset_path
 from app.services.otp import OtpContext, OtpRequired
 from app.services.social_auth import (
     NONCE_INVALID_MSG, NONCE_TTL_SECONDS, SocialAuthError, consume_nonce, issue_nonce, verify_id_token,
@@ -272,6 +275,39 @@ def api_home_data(request: Request, response: Response):
         # SMS'siz kipte telefonla girişte 4 haneli PIN (docs/PIN.md): uygulama Profil'de "PIN" bölümünü gösterir
         data["pin_enabled"] = pin_service.is_enabled()
         return data
+
+
+@router.get("/public-info")
+def api_public_info(request: Request):
+    """
+    Merkezi işletme dizini için hafif, herkese açık özet (docs/LOCATION.md §Dizin): ad, renk, logo (mutlak adres),
+    damga hedefi, ödül, işletme türü ve konum. Müşteri verisi, KVKK metni, menü İÇERMEZ; çerez yazmaz.
+    """
+    client_ip = panel_auth.client_ip(request)
+    if not check_rate_limit(f"public_info_{client_ip}", max_requests=60, window_seconds=60):
+        return {"status": "error", "message": "Lütfen biraz bekleyip tekrar deneyiniz."}
+    base_url, base_path = request_public_base(request)
+    with get_db() as conn:
+        settings = get_all_settings(conn)
+        nfc_active = any(t.get("active") for t in nfc_sun.list_tags(conn))
+    logo = asset_path(settings.get("logo_url") or "")
+    server_url = (base_url + base_path).rstrip("/")
+    try:
+        stamp_target = int(settings.get("stamp_target") or 5)
+    except ValueError:
+        stamp_target = 5
+    return {
+        "status": "success",
+        "server_url": server_url,
+        "business_name": (settings.get("business_name") or DEFAULT_BUSINESS_NAME).strip(),
+        "accent_color": (settings.get("accent_color") or "").strip(),
+        "logo_url": f"{server_url}/{logo}" if logo else "",
+        "stamp_target": stamp_target,
+        "reward_name": (settings.get("reward_name") or "").strip(),
+        "sector": location_service.public_sector(settings),
+        "location": location_service.public_location(settings),
+        "supports_nfc": nfc_active,
+    }
 
 
 @router.post("/auth/social/nonce")
