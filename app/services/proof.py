@@ -13,14 +13,14 @@ from typing import Any, Iterable
 from app.services.campaign_rewards import campaign_participation_map
 
 SOURCE_LABELS = {
-    "qr": "+1 Normal Damga (QR)",
+    "qr": "+1 Normal Mühür (QR)",
     "welcome": "+1 Hoş Geldin Hediyesi",
     "bonus_pwa": "+1 Uygulama İndirme Hediyesi",
     "bonus_notif": "+1 Bildirim Hediyesi",
-    "staff": "+1 Normal Kasa Damgası",
-    "admin": "+1 Damga (Müdür)",
+    "staff": "+1 Normal Kasa Mührü",
+    "admin": "+1 Mühür (Müdür)",
     "campaign": "+1 Kampanya Ödülü",
-    None: "+1 Damga",
+    None: "+1 Mühür",
 }
 
 

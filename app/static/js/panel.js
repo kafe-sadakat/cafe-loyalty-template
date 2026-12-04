@@ -215,9 +215,9 @@
     return { d: s.slice(8, 10) + "." + s.slice(5, 7) + "." + s.slice(0, 4), t: s.slice(11, 16) };
   };
   const PROOF_ROWS = [
-    { key: "welcome", icon: "🎉", title: "İlk Kayıt (Hoş Geldin) Damgası", none: "⏳ Henüz Alınmadı", blocked: "🚫 HAKKI YOK (Daha Önce Hesap Sıfırlamış)" },
-    { key: "pwa", icon: "📲", title: "Uygulama İndirme (PWA) Damgası", none: "⏳ Henüz İndirmedi", blocked: "🚫 BU CİHAZDA DAHA ÖNCE KULLANILDI" },
-    { key: "push", icon: "🔔", title: "Bildirim Açma Damgası", none: "⏳ Bildirimi Açık Değil", blocked: "🚫 BU CİHAZDA DAHA ÖNCE KULLANILDI" }
+    { key: "welcome", icon: "🎉", title: "İlk Kayıt (Hoş Geldin) Mührü", none: "⏳ Henüz Alınmadı", blocked: "🚫 HAKKI YOK (Daha Önce Hesap Sıfırlamış)" },
+    { key: "pwa", icon: "📲", title: "Uygulama İndirme (PWA) Mührü", none: "⏳ Henüz İndirmedi", blocked: "🚫 BU CİHAZDA DAHA ÖNCE KULLANILDI" },
+    { key: "push", icon: "🔔", title: "Bildirim Açma Mührü", none: "⏳ Bildirimi Açık Değil", blocked: "🚫 BU CİHAZDA DAHA ÖNCE KULLANILDI" }
   ];
   window.bonusProofHtml = function (c) {
     const boxes = PROOF_ROWS.map((p) => {
@@ -281,14 +281,14 @@
     if (!s.is_pwa && h.pwa === "none") open.push("uygulamayı yüklerse");
     if (!s.push_active && h.push === "none") open.push("bildirimleri açarsa");
     if (!open.length) return "";
-    return '<div class="text-xs text-on-surface-variant">💬 Müşteri ' + open.join(" ve ") + " hediye damga kazanır.</div>";
+    return '<div class="text-xs text-on-surface-variant">💬 Müşteri ' + open.join(" ve ") + " hediye mühür kazanır.</div>";
   };
   window.proofNeedsNote = function (c) {
     return PROOF_ROWS.some((p) => (c[p.key + "_bonus_status"] || "none") !== "none");
   };
   window.proofNoteStrip = function (c) {
     if (!window.proofNeedsNote(c)) return "";
-    return '<div class="bb-note-strip" role="note">💡 KASİYER NOTU: Müşteri \u201Cuygulamayı indirdim / bildirimi açtım ama damgam gelmedi\u201D derse yukarıdaki yeşil kutularda yazan tarih ve saati müşteriye gösteriniz. Sistem hediye damgasını o tarihte otomatik eklemiştir; kesinlikle ekstra manuel damga basmayınız!</div>';
+    return '<div class="bb-note-strip" role="note">💡 KASİYER NOTU: Müşteri \u201Cuygulamayı indirdim / bildirimi açtım ama mührüm gelmedi\u201D derse yukarıdaki yeşil kutularda yazan tarih ve saati müşteriye gösteriniz. Sistem hediye mührünü o tarihte otomatik eklemiştir; kesinlikle ekstra manuel mühür basmayınız!</div>';
   };
   window.recentStampsHtml = function (c) {
     const list = c.recent_stamps_log || [];
@@ -298,18 +298,18 @@
           return '<div class="bb-recent-row"><span class="bb-chip">' + esc(s.label) + '</span><span class="font-mono text-xs">' + esc(f.d + " " + f.t) + "</span>" +
             (s.actor ? '<span class="text-xs text-outline">' + esc(s.actor) + "</span>" : "") + "</div>";
         }).join("")
-      : '<div class="text-sm text-on-surface-variant">Henüz damga yok.</div>';
+      : '<div class="text-sm text-on-surface-variant">Henüz mühür yok.</div>';
     return '<div class="flex flex-col gap-1"><div class="bb-label" style="margin:0">Son 5 İşlem Özeti</div>' + rows + "</div>";
   };
 
   // ---------- Ödüllü kampanyalar (ADR-26) ----------
   // Müşteri JSON'unda `campaigns`: [{campaign_id, title, reward_stamps, active, status, proof_name, reviewed_at, reviewed_by, reject_reason}]
-  // status: none | joined | pending | approved | rejected. Damga YALNIZCA onayla verilir.
+  // status: none | joined | pending | approved | rejected. Mühür YALNIZCA onayla verilir.
   const CAMP_STATUS = {
     none: ["none", "Katılmadı"],
     joined: ["camp", "Katıldı · henüz bildirmedi"],
     pending: ["used", "⏳ Doğrulama bekliyor"],
-    approved: ["ok", "✅ Damga verildi"],
+    approved: ["ok", "✅ Mühür verildi"],
     rejected: ["none", "✖ Reddedildi"]
   };
   const shortText = (s, n) => { s = String(s || ""); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
@@ -324,9 +324,9 @@
       const v = CAMP_STATUS[x.status] || CAMP_STATUS.none;
       return pill(v[0], "🎯 " + shortText(x.title, 28) + ": " + v[1], x.title);
     });
-    // Kampanya damgası almış ama listede onaylı kampanyası görünmeyen (ör. kampanyası silinmiş) müşteri
+    // Kampanya mührü almış ama listede onaylı kampanyası görünmeyen (ör. kampanyası silinmiş) müşteri
     if ((c.bonus_history || {}).campaign === "claimed" && !items.some((x) => x.status === "approved")) {
-      pills.push(pill("camp", "Kampanya damgası alındı"));
+      pills.push(pill("camp", "Kampanya mührü alındı"));
     }
     if (!pills.length) return "";
     return '<div class="bb-pill-row">' + pills.join("") + "</div>";
@@ -346,7 +346,7 @@
       let btns = "";
       if (x.status !== "approved") {
         btns += '<button type="button" class="bb-btn-ok" style="padding:6px 12px;font-size:13px" data-act="camp-ok" data-id="' + c.id +
-          '" data-camp="' + x.campaign_id + '">✅ Doğrulandı · +' + esc(String(x.reward_stamps)) + " Damga Ver</button>";
+          '" data-camp="' + x.campaign_id + '">✅ Doğrulandı · +' + esc(String(x.reward_stamps)) + " Mühür Ver</button>";
         if (x.status === "pending" || x.status === "joined") {
           btns += '<button type="button" class="bb-btn" style="padding:6px 12px;font-size:13px" data-act="camp-no" data-id="' + c.id +
             '" data-camp="' + x.campaign_id + '">Reddet</button>';
@@ -355,7 +355,7 @@
       return '<div class="bb-recent-row" style="align-items:flex-start">' +
         '<div style="flex:1 1 14rem;min-width:0"><div class="font-semibold text-on-surface text-sm">' + esc(x.title) + "</div>" +
         '<div class="bb-pill-row" style="margin-top:4px">' + window.campaignStatusPill(x.status) +
-          pill("camp", "+" + x.reward_stamps + " damga") + (x.active ? "" : pill("none", "Kampanya pasif")) + "</div>" +
+          pill("camp", "+" + x.reward_stamps + " mühür") + (x.active ? "" : pill("none", "Kampanya pasif")) + "</div>" +
         (info.length ? '<div class="text-xs text-on-surface-variant" style="margin-top:4px">' + info.join(" · ") + "</div>" : "") +
         "</div>" +
         (btns ? '<div class="flex gap-2 flex-wrap">' + btns + "</div>" : "") +
@@ -363,7 +363,7 @@
     }).join("");
     const pending = items.some((x) => x.status === "pending");
     return '<div class="bb-group"><div class="bb-label" style="margin:0">🎯 Ödüllü Kampanyalar' + (pending ? " — doğrulama bekleyen var" : "") + "</div>" + rows +
-      '<div class="text-xs text-on-surface-variant">💬 Görevi (ör. Google yorumunu) müşterinin telefonunda gördükten sonra onaylayın. Onaylanmadan damga verilmez; her kampanyadan bir kez yararlanılır.</div></div>';
+      '<div class="text-xs text-on-surface-variant">💬 Görevi (ör. Google yorumunu) müşterinin telefonunda gördükten sonra onaylayın. Onaylanmadan mühür verilmez; her kampanyadan bir kez yararlanılır.</div></div>';
   };
   // Kasiyer uyarısı çıkınca kısa bir sesli ikaz (tarayıcı izin vermezse sessizce geçilir)
   window.proofBeep = function () {

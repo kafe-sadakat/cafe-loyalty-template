@@ -36,9 +36,9 @@
 {% if mode == "display" %}
   <div class="wrap" id="screen">
     <div class="brand">{{ business_name }}</div>
-    <h1>Damganı almak için QR'ı okut</h1>
+    <h1>Mührünü almak için QR'ı okut</h1>
     <p class="sub">Telefonunun kamerasını QR'a tut. Her okutuşta yeni kod gelir.</p>
-    <div class="qr-box"><img id="qr" alt="Damga QR kodu" src="" /></div>
+    <div class="qr-box"><img id="qr" alt="Mühür QR kodu" src="" /></div>
     <div class="bar" aria-hidden="true"><i id="bar"></i></div>
     <p id="state" aria-live="polite">Kod hazırlanıyor…</p>
     <p class="hint">{{ label }} · Tam ekran için ekrana bir kez dokunun.</p>
@@ -48,7 +48,7 @@
     (function () {
       const APP_BASE = (location.pathname === "/k" || location.pathname.startsWith("/k/")) ? "/k/" : "/";
       const POLL_MS = 2000;
-      const IDLE = "Okut, +1 damga kartına eklensin.";
+      const IDLE = "Okut, +1 mühür kartına eklensin.";
       let code = null, held = [], rotateAt = 0, rotateMs = 60000, busy = false, stopped = false, msgTimer = null, flashTimer = null;
       const $ = (id) => document.getElementById(id);
 
@@ -102,10 +102,10 @@
         }
       }
       function announce(c) {
-        if (c.result === "limit") { setState("Bugünkü damga limiti dolu; damga eklenmedi.", "warn", 6000); flash("Bugünkü damga limitin dolu", true); }
-        else if (c.result === "cooldown") { setState("Bu ziyaretin damgası zaten eklendi.", "warn", 6000); flash("Bu ziyaretin damgası zaten eklendi ✓", true); }
-        else if (c.result === "welcome_locked") { setState("Hesap açıldı; kayıt damgası verilmedi.", "warn", 6000); flash("Hesabın açıldı", true); }
-        else { setState("✓ +1 damga eklendi. Sıradaki müşteri okutabilir.", "ok", 6000); flash("✓ Damgan eklendi!"); }
+        if (c.result === "limit") { setState("Bugünkü mühür limiti dolu; mühür eklenmedi.", "warn", 6000); flash("Bugünkü mühür limitin dolu", true); }
+        else if (c.result === "cooldown") { setState("Bu ziyaretin mührü zaten eklendi.", "warn", 6000); flash("Bu ziyaretin mührü zaten eklendi ✓", true); }
+        else if (c.result === "welcome_locked") { setState("Hesap açıldı; kayıt mührü verilmedi.", "warn", 6000); flash("Hesabın açıldı", true); }
+        else { setState("✓ +1 mühür eklendi. Sıradaki müşteri okutabilir.", "ok", 6000); flash("✓ Mührün eklendi!"); }
       }
       async function poll() {
         if (busy || stopped) return;
@@ -162,7 +162,7 @@
   <div class="card">
     <div class="brand">{{ business_name }}</div>
     <h1>“{{ label }}” QR ekranı</h1>
-    <p class="sub">Bu cihaz kasadaki QR ekranı olacak: her okutuşta yenilenen damga QR'ını gösterir. Cihazı müşterinin göreceği şekilde kasaya yerleştirin, şarja takılı kalsın.</p>
+    <p class="sub">Bu cihaz kasadaki QR ekranı olacak: her okutuşta yenilenen mühür QR'ını gösterir. Cihazı müşterinin göreceği şekilde kasaya yerleştirin, şarja takılı kalsın.</p>
     <p><button class="big" id="pair-btn" type="button">Bu Cihazı QR Ekranı Yap</button></p>
     <p id="pair-msg" class="err" aria-live="polite"></p>
   </div>

@@ -70,7 +70,7 @@ def test_static_qr_scan_opens_once_and_refresh_or_share_gives_no_second_stamp(cl
     _cooldown(60)
     page = client.get("/k/m/qr")
     code = page.headers["x-claim-token"]
-    assert page.status_code == 200 and code and "Kayıt Ol ve Damgamı Al" in page.text
+    assert page.status_code == 200 and code and "Kayıt Ol ve Mührümü Al" in page.text
     reg = client.post("/api/claim", json={"claim_token": "/d/" + code, "phone": "0532 300 00 02", **CONSENT}).json()
     assert reg["status"] == "success" and reg["current_stamps"] == 2     # kayıt hediyesi + bu okutuşun damgası (ADR-35)
     # sayfayı yenilemek / geri dönmek: aynı açılış ikinci kez damga vermez
@@ -259,7 +259,7 @@ def test_staff_screen_creates_polls_and_rotates_codes(client):
     assert st["state"] == "used" and st["result"] == "stamped" and st["customer"].startswith("user")
     # QR damgası kodu gösteren kasiyerin işlemi sayılır: "Bugün Basılan" + Son İşlemlerim + rapor (işlemi yapan)
     logs = staff.get("/api/staff/logs").json()
-    assert logs["today_stamps"] == 1 and "Damga QR" in logs["logs"][0]["detail"]
+    assert logs["today_stamps"] == 1 and "Mühür QR" in logs["logs"][0]["detail"]
     with get_db() as conn:
         assert tuple(conn.execute("SELECT actor, source FROM stamps WHERE source = 'qr'").fetchone()) == ("kasa1", "qr")
     # yeni kod istenince önceki (okutulmamış) kod RETIRE_GRACE_SECONDS içinde biter
@@ -301,7 +301,7 @@ def test_old_codes_are_purged_by_retention(client):
 def test_pages_wire_the_new_flow(client):
     html = client.get("/k/kart/").text
     assert '"/d/" + appState.pendingClaimToken' in html           # açılış/kod sayfası açılınca damga istenir
-    assert "Kayıt Ol ve İlk Damgamı Al" not in html and "Kasadaki bu QR kayıt içindir" not in html
+    assert "Kayıt Ol ve İlk Mührümü Al" not in html and "Kasadaki bu QR kayıt içindir" not in html
     scan_page = client.get("/k/m/qr")
     assert 'const ENTRY = "scan"' in scan_page.text and scan_page.headers["x-claim-token"] in scan_page.text
     mgr = _new_client()
@@ -311,5 +311,5 @@ def test_pages_wire_the_new_flow(client):
     m = client.get("/manifest.webmanifest").json()
     assert m["related_applications"][0]["platform"] == "webapp" and m["prefer_related_applications"] is False
     staff_page = _staff().get("/personel").text
-    assert "api/staff/stamp-code" in staff_page and 'id="qr-modal-stamp"' in staff_page and "Damga QR'ı Göster" in staff_page
+    assert "api/staff/stamp-code" in staff_page and 'id="qr-modal-stamp"' in staff_page and "Mühür QR'ı Göster" in staff_page
     assert "kind=damga" in staff_page and "kind=kayit" in staff_page and "toggleQrFullscreen" in staff_page

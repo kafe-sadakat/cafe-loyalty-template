@@ -74,7 +74,7 @@ def test_kayit_page_is_200_with_no_opening_in_both_modes(client):
             assert r.status_code == 200, path                       # asla 302 (ADR-01)
             assert not r.headers.get("x-claim-token"), path        # tek kullanımlık açılış üretilmez
             assert 'const ENTRY = "kayit"' in r.text
-            assert "Kayıt hediyesi: +1 damga" in r.text
+            assert "Kayıt hediyesi: +1 mühür" in r.text
     with get_db() as conn:
         assert conn.execute("SELECT COUNT(*) FROM stamp_codes").fetchone()[0] == 0
         assert conn.execute("SELECT COUNT(*) FROM stamps").fetchone()[0] == 0
@@ -112,7 +112,7 @@ def test_inapp_scanner_on_kayit_never_stamps_registered_customer_in_both_modes(c
                       KAYIT_URL + "?p=" + "0" * 32 + "&c=" + "0" * 16):
             r = c.post("/api/claim", json={"claim_token": token}).json()
             assert r["status"] == "registration_qr" and r["current_stamps"] == 1, (static_on, token)
-            assert "damga vermez" in r["message"] and "Damga" in r["message"]
+            assert "mühür vermez" in r["message"] and "Mühür" in r["message"]
     assert _purchase_stamps() == 0
     with get_db() as conn:
         assert conn.execute("SELECT COUNT(*) FROM stamp_codes").fetchone()[0] == 0
@@ -127,7 +127,7 @@ def test_kayit_registers_unregistered_customer_with_gift_only(client):
         assert need["status"] == "need_auth"
         r = c.post("/api/claim", json={"claim_token": KAYIT_URL, "phone": phone, **CONSENT}).json()
         assert r["status"] == "registered" and r["welcome_gift"] is True and r["current_stamps"] == 1
-        assert "+1 damga" in r["message"] and "damga vermez" in r["message"]
+        assert "+1 mühür" in r["message"] and "mühür vermez" in r["message"]
         assert _sources(f"+90532700110{i}") == ["welcome"]
     assert _purchase_stamps() == 0
 
@@ -178,7 +178,7 @@ def test_welcome_gift_from_login_screen_once_and_not_for_returning_login(client)
     c = _client()
     first = _login(c, "0532 700 20 01")
     assert first["status"] == "success" and first["welcome_gift"] is True and first["current_stamps"] == 1
-    assert "+1 damga" in first["welcome_message"]
+    assert "+1 mühür" in first["welcome_message"]
     again = _login(c, "0532 700 20 01")                                # aynı müşteri yeniden giriş
     assert again["welcome_gift"] is False and again["current_stamps"] == 1
     other_device = _login(_client(), "0532 700 20 01")                 # başka cihazdan giriş
@@ -238,7 +238,7 @@ def test_no_second_gift_after_deletion_on_any_path(client):
     # (a) giriş ekranı, yeni cihaz
     a = _login(_client(), phone)
     assert a["welcome_gift"] is False and a["welcome_locked"] is True and a["current_stamps"] == 0
-    assert "damga verilmedi" in a["welcome_message"]
+    assert "mühür verilmedi" in a["welcome_message"]
     # silinen numara /m/kayit üzerinden de hediye almaz (hesap zaten açık; yeni telefon numarası aynı cihazda)
     c2 = _client()
     assert c2.post("/api/delete-my-data", json={"phone": phone}, headers={"X-Device-Token": a["device_token"]}).json()["status"] == "success"
@@ -306,7 +306,7 @@ def test_reports_and_activity_log_show_the_gift(client):
     mgr = _panel(MANAGER)
     wb = load_workbook(io.BytesIO(mgr.get("/api/admin/reports/monthly-export?format=xlsx&month=all").content), data_only=True)
     acts = [r[4].value for r in wb["İşlem Geçmişi"].iter_rows(min_row=6)]
-    assert "Hoş Geldin Hediyesi Aldı (+1 Damga)" in acts
+    assert "Hoş Geldin Hediyesi Aldı (+1 Mühür)" in acts
     summary = {r[0].value: r[1].value for r in wb["Özet"].iter_rows(min_row=6, max_row=16)}
     assert summary["Hoş geldin hediyesi"] == 1
     ev = mgr.get("/api/admin/activity?days=0").json()["events"]
@@ -343,7 +343,7 @@ def test_qr_image_kinds_encode_the_right_urls(client, monkeypatch):
     # indirme dosya adları türe uyar
     dl = _panel(MANAGER)
     assert "qr-kayit-uygulama" in dl.get("/api/admin/qr-image?kind=kayit&download=1").headers["content-disposition"]
-    assert "qr-kasa-damga" in dl.get("/api/admin/qr-image?kind=damga&download=1").headers["content-disposition"]
+    assert "qr-kasa-muhur" in dl.get("/api/admin/qr-image?kind=damga&download=1").headers["content-disposition"]
     assert "qr-masa-menu" in dl.get("/api/admin/qr-image?kind=install&download=1").headers["content-disposition"]
 
 
@@ -359,8 +359,8 @@ def test_qr_image_png_differs_between_kayit_and_damga(client):
 # ------------------------------------------------------------------ 7. paneller: etiketler görsellerle uyumlu
 def test_manager_panel_labels_two_separate_qrs_and_keeps_forbidden_words_out(client):
     page = _panel(MANAGER).get("/mudur").text
-    assert "Kayıt / Uygulama QR'ı" in page and "sistemi açar, damga vermez" in page
-    assert "Damga QR'ı" in page and "kasadaki damga noktası" in page
+    assert "Kayıt / Uygulama QR'ı" in page and "sistemi açar, mühür vermez" in page
+    assert "Mühür QR'ı" in page and "kasadaki mühür noktası" in page
     assert "api/admin/qr-image?kind=kayit" in page and "api/admin/qr-image?kind=damga" in page and "kind=install" in page
     assert 'id="qr-dual-register"' in page and 'id="qr-dual-stamp"' in page and 'id="qr-dual-install"' in page
     assert "kind=register" not in page                                # eski tür artık panelde kullanılmaz
@@ -371,7 +371,7 @@ def test_manager_panel_labels_two_separate_qrs_and_keeps_forbidden_words_out(cli
 
 def test_customer_app_texts_no_longer_say_one_qr_does_both(client):
     html = client.get("/k/m/kayit").text
-    assert "KAYIT_QR_TEXT" in html and "damga vermez" in html and 'ENTRY === "kayit"' in html
+    assert "KAYIT_QR_TEXT" in html and "mühür vermez" in html and 'ENTRY === "kayit"' in html
     assert "WELCOME_GIFT_TEXT" in html and "res.welcome_gift" in html
-    assert "Kayıt Ol ve İlk Damgamı Al" not in html
+    assert "Kayıt Ol ve İlk Mührümü Al" not in html
 

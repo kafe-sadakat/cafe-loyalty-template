@@ -74,7 +74,7 @@ def test_program_terms_follow_gift_switches():
     assert "ana ekranına eklediğinde +1" in on and "bildirimlerine izin verdiğinde +1" in on
     off = build_program_terms({"bonus_install_enabled": "0", "bonus_notif_enabled": "0"})
     assert "ana ekranına eklediğinde" not in off and "bildirimlerine izin verdiğinde" not in off
-    assert "kayıt olduğunda +1 hediye damga" in off
+    assert "kayıt olduğunda +1 hediye mühür" in off
 
 
 def test_manager_panel_has_gift_switches(client):

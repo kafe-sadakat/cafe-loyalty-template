@@ -447,7 +447,7 @@ def handle_webmanifest(request: Request):
         "id": f"{base_path}/kart/",
         "name": business_name,
         "short_name": business_name if len(business_name) <= 16 else business_name[:16].rstrip(),
-        "description": f"{business_name} dijital sadakat kartı ve damga takip sistemi",
+        "description": f"{business_name} dijital sadakat kartı ve mühür takip sistemi",
         "lang": "tr",
         "dir": "ltr",
         "start_url": "./kart/",

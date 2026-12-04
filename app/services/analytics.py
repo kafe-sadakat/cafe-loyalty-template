@@ -17,20 +17,20 @@ _PUSH_ON = (
 )
 
 BUCKETS = [
-    ("0", "Hiç damga almamış", lambda n: n == 0),
-    ("1", "1 damga", lambda n: n == 1),
-    ("2", "2 damga", lambda n: n == 2),
-    ("3_4", "3-4 damga", lambda n: 3 <= n <= 4),
-    ("5_7", "5-7 damga", lambda n: 5 <= n <= 7),
-    ("8p", "8+ damga", lambda n: n >= 8),
+    ("0", "Hiç mühür almamış", lambda n: n == 0),
+    ("1", "1 mühür", lambda n: n == 1),
+    ("2", "2 mühür", lambda n: n == 2),
+    ("3_4", "3-4 mühür", lambda n: 3 <= n <= 4),
+    ("5_7", "5-7 mühür", lambda n: 5 <= n <= 7),
+    ("8p", "8+ mühür", lambda n: n >= 8),
 ]
 
 SEGMENT_TITLES = {
     "customers_all": "Tüm Müşteriler",
     "new_today": "Bugün Kayıt Olanlar",
     "new_week": "Son 7 Günde Kayıt Olanlar",
-    "stamps_total": "Damga Almış Müşteriler",
-    "stamps_today": "Bugün Damga Okutanlar",
+    "stamps_total": "Mühür Almış Müşteriler",
+    "stamps_today": "Bugün Mühür Okutanlar",
     "gifts_earned": "Hediye Kazananlar",
     "gifts_used": "Hediyesini Kullananlar",
     "gifts_pending": "Hediyesi Bekleyenler",
@@ -38,7 +38,7 @@ SEGMENT_TITLES = {
     "push_off": "Bildirimi Kapalı Olanlar",
     "pwa_on": "Uygulamayı İndirenler",
     "pwa_off": "Uygulamayı İndirmeyenler",
-    **{f"bucket_{key}": f"Damga Dağılımı: {label}" for key, label, _ in BUCKETS},
+    **{f"bucket_{key}": f"Mühür Dağılımı: {label}" for key, label, _ in BUCKETS},
 }
 
 

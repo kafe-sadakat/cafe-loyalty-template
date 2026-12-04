@@ -54,7 +54,7 @@ def seed_demo_data():
     print("\n✅ Veritabanı ve demo kayıtlar hazır!\n")
     print("🔗 ERİŞİM ADRESLERİ:")
     print("-" * 65)
-    print("📌 Müşteri Damga Alma (QR / NFC) Adresi:")
+    print("📌 Müşteri Mühür Alma (QR / NFC) Adresi:")
     print(f"   {base}/m/{demo_seal_token}")
     print()
     print("💳 Müşteri Sadakat Kartı:")
@@ -67,7 +67,7 @@ def seed_demo_data():
         print("   (kart daha önce oluşturuldu; belirteç yalnızca oluşturulurken gösterilir)")
     print("-" * 65)
     print("💡 Not: Her /m/{token} taramasında 2 dakikalık, tek kullanımlık")
-    print("   bir claim üretilir ve müşteri kartına güvenle damga işlenir.")
+    print("   bir claim üretilir ve müşteri kartına güvenle mühür işlenir.")
     print("=" * 65)
 
 

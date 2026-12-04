@@ -309,13 +309,13 @@ def default_message_templates(brand: str) -> list[tuple[str, str, str, str]]:
         ("campaign", "✨ Sabah Ritüeli: Kruvasan + Flat White",
          "✨ Sabah Ritüeli: Kruvasan + Flat White Eşleşmesi",
          "Hafta içi 08:30 - 11:30 saatleri arasında taze fırınlanmış tereyağlı kruvasan ve flat white eşleşmesi."),
-        ("campaign", "🎉 8. Damgaya Özel Artisan Cheesecake",
-         "🎉 8. Damgaya Özel Artisan Cheesecake",
+        ("campaign", "🎉 8. Mühre Özel Artisan Cheesecake",
+         "🎉 8. Mühre Özel Artisan Cheesecake",
          f"{brand} sadakat kartını tamamlayan tüm misafirlerimize kahvesinin yanında artisan tatlı ikramımız."),
         ("push", "☕ Günaydın! Harika bir espresso ile başlamaya ne dersin?", brand,
          f"☕ Günaydın {brand} ailesi! Güne harika bir espresso ile başlamaya ne dersin?"),
-        ("push", "🎁 Tebrikler! Damgan tamamlandı, ücretsiz kahven hazır.", brand,
-         "🎁 Tebrikler! Damgan tamamlandı, ücretsiz artisan kahven seni bekliyor."),
+        ("push", "🎁 Tebrikler! Mührün tamamlandı, ücretsiz kahven hazır.", brand,
+         "🎁 Tebrikler! Mührün tamamlandı, ücretsiz artisan kahven seni bekliyor."),
         ("push", "🥐 Sıcak Çıktı: Taze tereyağlı kruvasanlar fırından çıktı!", brand,
          "🥐 Sıcak Çıktı: Taze tereyağlı kruvasanlarımız fırından çıktı!"),
     ]
@@ -324,9 +324,9 @@ def default_message_templates(brand: str) -> list[tuple[str, str, str, str]]:
 def default_reward_campaign(brand: str) -> tuple[str, str, str, str]:
     """Hazır ödüllü görev (ADR-26): (başlık, açıklama, rozet, düğme metni). Ödül puana bağlı DEĞİLDİR."""
     return (
-        "⭐ Google'da Yorum Yap, +1 Damga Kazan",
+        "⭐ Google'da Yorum Yap, +1 Mühür Kazan",
         f"{brand} deneyimini Google'da paylaş. Yorumunu yazdıktan sonra buraya dönüp \"Yorumumu Yaptım\"a dokun; "
-        "yorumun kontrol edilince kartına +1 damga eklenir. Puanın ne olursa olsun teşekkür hediyemiz geçerlidir.",
+        "yorumun kontrol edilince kartına +1 mühür eklenir. Puanın ne olursa olsun teşekkür hediyemiz geçerlidir.",
         "ÖDÜLLÜ",
         "Google'da Yorum Yap",
     )
@@ -1509,7 +1509,7 @@ def init_db(db_path: Any = None) -> None:
         # ADR-35: kayıt / uygulama QR'ı mührü (/m/kayit) — eklemeli ve idempotent; her açılışta etkin kalır
         cursor.execute(
             "INSERT OR IGNORE INTO seals (token, label, active) VALUES (?, ?, 1)",
-            (REGISTER_SEAL_TOKEN, "Kayıt / Uygulama QR Mührü (damga vermez)")
+            (REGISTER_SEAL_TOKEN, "Kayıt / Uygulama QR'ı (mühür vermez)")
         )
         cursor.execute("UPDATE seals SET active = 1 WHERE token = ?", (REGISTER_SEAL_TOKEN,))
 
@@ -1543,7 +1543,7 @@ def init_db(db_path: Any = None) -> None:
                 """,
                 (
                     "Pistachio Latte & Kruvasan",
-                    "Organik Antep fıstığı kreması ve yulaf sütüyle hazırlanan imza latte'mizde bu haftaya özel çift damga fırsatı.",
+                    "Organik Antep fıstığı kreması ve yulaf sütüyle hazırlanan imza latte'mizde bu haftaya özel çift mühür fırsatı.",
                     None,
                     "Sezonluk",
                     now_iso,
@@ -1556,7 +1556,7 @@ def init_db(db_path: Any = None) -> None:
                 """,
                 (
                     "Kendi Termosunu Getir",
-                    "Kendi kupa veya termosunuzla yapacağınız tüm filtre kahve ve espresso bazlı içeceklerde anında sadakat damgası!",
+                    "Kendi kupa veya termosunuzla yapacağınız tüm filtre kahve ve espresso bazlı içeceklerde anında sadakat mührü!",
                     None,
                     "Doğa Dostu",
                     now_iso,

@@ -123,7 +123,7 @@ def test_recent_log_is_limited_to_five_newest_with_staff_actor(client):
     cust = _lookup(staff, "532 810 00 03")
     log = cust["recent_stamps_log"]
     assert len(log) == 5 and [s["source"] for s in log] == ["staff"] * 4 + ["admin"]
-    assert log[0]["label"] == "+1 Normal Kasa Damgası" and log[0]["actor"] == "kasa1" and log[4]["actor"] == "mudur"
+    assert log[0]["label"] == "+1 Normal Kasa Mührü" and log[0]["actor"] == "kasa1" and log[4]["actor"] == "mudur"
     assert cust["welcome_bonus_status"] == "none" and cust["pwa_bonus_status"] == "none"      # panelden açılan hesap: bonus yok
 
 
@@ -196,7 +196,7 @@ def test_legacy_rows_are_backfilled_from_audit_log(client):
         assert src == ["welcome", "bonus_pwa", "bonus_notif", None]
     cust = _lookup(_login(STAFF), "eski1")
     assert (cust["welcome_bonus_status"], cust["pwa_bonus_status"], cust["push_bonus_status"]) == ("received", "received", "received")
-    assert cust["recent_stamps_log"][0]["label"] == "+1 Damga" and cust["recent_stamps_log"][1]["label"] == "+1 Bildirim Hediyesi"
+    assert cust["recent_stamps_log"][0]["label"] == "+1 Mühür" and cust["recent_stamps_log"][1]["label"] == "+1 Bildirim Hediyesi"
     assert _lookup(_login(STAFF), "eski2")["welcome_bonus_status"] == "blocked"
 
 
@@ -209,7 +209,7 @@ def test_cashier_and_manager_screens_render_proof_ui(client):
         "Kazanılan Bonus Hakları", "Müşterinin Anlık Cihaz Durumu", "Cihaz: Yüklü PWA", "Cihaz: Tarayıcı (Web)",
         "Bildirim: Açık", "Bildirim: Kapalı", "Hesap: Yeniden Kayıt", "Kampanya: Alındı", "✅ ALINDI (Tarih: ", "🚫 HAKKI YOK (Daha Önce Hesap Sıfırlamış)",
         "🚫 BU CİHAZDA DAHA ÖNCE KULLANILDI", "⏳ Henüz Alınmadı", "⏳ Henüz İndirmedi", "⏳ Bildirimi Açık Değil",
-        "💡 KASİYER NOTU: Müşteri", "kesinlikle ekstra manuel damga basmayınız!", "Son 5 İşlem Özeti",
+        "💡 KASİYER NOTU: Müşteri", "kesinlikle ekstra manuel mühür basmayınız!", "Son 5 İşlem Özeti",
     ):
         assert text in js, text
     mgr_page = _login(MANAGER).get("/mudur").text

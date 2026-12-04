@@ -468,13 +468,13 @@ def api_claim(req: ClaimRequest, request: Request, response: Response):
             )
     except Exception as exc:
         logger.error(
-            "Damga/kayıt işlemi sırasında beklenmeyen hata (tel: %s): %s",
+            "Mühür/kayıt işlemi sırasında beklenmeyen hata (tel: %s): %s",
             mask_phone_for_log(req.phone),
             str(exc)
         )
         return {
             "status": "error",
-            "message": "Kayıt veya damga işlemi sırasında geçici bir hata oluştu. Lütfen tekrar deneyiniz."
+            "message": "Kayıt veya mühür işlemi sırasında geçici bir hata oluştu. Lütfen tekrar deneyiniz."
         }
 
     new_hold = result.pop("_hold_secret", None)

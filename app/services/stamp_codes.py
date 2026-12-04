@@ -124,11 +124,11 @@ def is_stamp_qr_token(conn: sqlite3.Connection, token: Optional[str]) -> bool:
 _STAMP_PATH = "/m/{stamp}"
 QR_IMAGE_KINDS = {
     "kayit": ("/m/kayit", "qr-kayit-uygulama"),
-    "damga": (_STAMP_PATH, "qr-kasa-damga"),
+    "damga": (_STAMP_PATH, "qr-kasa-muhur"),
     "install": ("/indir", "qr-masa-menu"),
     "misafir": ("/misafir", "qr-misafir-menu"),   # ADR-40: sosyal medya / afiş — menü + kampanyalar, damga yok
-    "register": (_STAMP_PATH, "qr-kasa-damga"),
-    "stamp": (_STAMP_PATH, "qr-kasa-damga"),
+    "register": (_STAMP_PATH, "qr-kasa-muhur"),
+    "stamp": (_STAMP_PATH, "qr-kasa-muhur"),
 }
 
 

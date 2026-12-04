@@ -190,8 +190,8 @@ def test_manager_switch_and_terms(client):
     assert r["status"] == "success" and r["settings"]["gift_requires_visit"] == "1"
     assert mgr.get("/api/admin/overview").json()["settings"]["gift_requires_visit"] is True
     assert 'id="gift-requires-visit"' in mgr.get("/mudur").text
-    assert "ilk damgayla birlikte" in build_program_terms({})
-    assert "ilk damgayla birlikte" not in build_program_terms({"gift_requires_visit": "0"})
+    assert "ilk mühürle birlikte" in build_program_terms({})
+    assert "ilk mühürle birlikte" not in build_program_terms({"gift_requires_visit": "0"})
 
 
 def test_switch_off_restores_immediate_gifts(client):

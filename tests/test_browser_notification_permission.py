@@ -168,7 +168,7 @@ def test_customer_page_reflects_real_permission_and_has_no_off_controls(client):
     page = client.get("/k/kart/").text
     # Zorlamayan teklif kartı + tarayıcının kendi izin penceresi
     assert 'id="home-notif-offer"' in page
-    assert "Bildirimleri aç, +1 Hediye Damga kazan" in page and "+1 Hediye Damga" in page
+    assert "Bildirimleri aç, +1 Hediye Mühür kazan" in page and "+1 Hediye Mühür" in page
     # ADR-36: "Bildirimleri Aç" kampanya onayı DEĞİLDİR; "kabul edersin / kabul etmiş olursun" cümleleri yok, hediye onaydan bağımsız
     assert "kampanya bildirimi almayı kabul edersin" not in page and "kabul etmiş olursun" not in page
     assert "kampanya bildirimi onayına bağlı değildir" in page and "kampanya bildirimi onayı vermiş olmazsın" in page
@@ -188,9 +188,9 @@ def test_customer_page_reflects_real_permission_and_has_no_off_controls(client):
     assert "consent: !!userAction" not in page and "marketing_consent: !!withConsent" not in page
     assert "savePushSubscriptionInBackground(true)" not in page and "claimNotificationRewardStamp(true)" not in page
     # Karşılama bildirimi yalnızca damga mesajı (kapatma metni / düğmesi yok)
-    assert "Tebrikler! Bildirimleri açtığınız için damganız hesabınıza tanımlandı." in page
+    assert "Tebrikler! Bildirimleri açtığınız için mührünüz hesabınıza tanımlandı." in page
     # Kapatma / abonelikten çıkma işlevi, eski aç-kapa anahtarı, rehberler ve ayar yönlendirmeleri tamamen kalktı
-    for gone in ('id="notif-help-modal"', "Bildirimler Nasıl Açılır?", "İzni Verdim, Damgamı Kontrol Et",
+    for gone in ('id="notif-help-modal"', "Bildirimler Nasıl Açılır?", "İzni Verdim, Mührümü Kontrol Et",
                  "recheckNotifPermission", "openNotifHelp", "Olmadı mı?", "help-acc", "renderHelpAccordions",
                  "Site Ayarları", "Ayarlar → Safari", "kilit (🔒)", "(İsteğe bağlı)</em>", 'openIosGuide("notif")',
                  "awaitPermission", "handleNotificationToggle", "turnNotificationsOff", "notification-optin-card",

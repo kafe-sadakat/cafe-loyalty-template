@@ -24,8 +24,8 @@ def _login():
 
 
 def test_placeholders_defaults_and_unknown_braces():
-    assert auto_notification_text({}, "notif_stamp_body", VALUES) == "Damgan eklendi (2/5), ödüle 3 kaldı!"
-    assert auto_notification_text({"notif_stamp_title": "   "}, "notif_stamp_title", VALUES) == "Kafe X - Damgan eklendi ☕"
+    assert auto_notification_text({}, "notif_stamp_body", VALUES) == "Mührün eklendi (2/5), ödüle 3 kaldı!"
+    assert auto_notification_text({"notif_stamp_title": "   "}, "notif_stamp_title", VALUES) == "Kafe X - Mührün eklendi ☕"
     custom = {"notif_reward_body": "{odul} seni bekliyor {bilinmeyen} {damga}/{hedef}"}
     assert auto_notification_text(custom, "notif_reward_body", VALUES) == "Bedava Latte seni bekliyor {bilinmeyen} 2/5"
 
@@ -36,14 +36,14 @@ def test_manager_edits_texts_and_customer_receives_them(client, monkeypatch):
     assert ov["auto_notif_defaults"] == AUTO_NOTIF_DEFAULTS
     assert ov["settings"]["notif_stamp_title"] == AUTO_NOTIF_DEFAULTS["notif_stamp_title"]     # boşken varsayılan
     r = mgr.post("/api/admin/settings", json={
-        "notif_stamp_title": "☕ {isletme}: damgan geldi",
+        "notif_stamp_title": "☕ {isletme}: mührün geldi",
         "notif_stamp_body": "Kartında {damga}/{hedef}; {odul} için {kalan} kaldı " + "x" * 400,
         "notif_reward_title": "",                    # boş → varsayılan
         "notif_reward_body": "Ödülün {odul} kasada seni bekliyor 🎉",
     }).json()
     assert r["status"] == "success"
     ov = mgr.get("/api/admin/overview").json()["settings"]
-    assert ov["notif_stamp_title"] == "☕ {isletme}: damgan geldi" and len(ov["notif_stamp_body"]) == 240
+    assert ov["notif_stamp_title"] == "☕ {isletme}: mührün geldi" and len(ov["notif_stamp_body"]) == 240
     assert ov["notif_reward_title"] == AUTO_NOTIF_DEFAULTS["notif_reward_title"]
 
     monkeypatch.setenv("VAPID_PUBLIC_KEY", "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U")
@@ -64,7 +64,7 @@ def test_manager_edits_texts_and_customer_receives_them(client, monkeypatch):
         with get_db(immediate=True) as conn:
             code = create_stamp_code(conn, created_by="test")["code"]
         assert client.post("/api/claim", json={"claim_token": code}).json()["status"] == "success"
-    assert sent[0]["title"].endswith(": damgan geldi") and sent[0]["body"].startswith("Kartında 2/3; Bedava Latte için 1 kaldı")
+    assert sent[0]["title"].endswith(": mührün geldi") and sent[0]["body"].startswith("Kartında 2/3; Bedava Latte için 1 kaldı")
     assert sent[1]["title"].endswith("Ödülün hazır! 🎁")            # boş bırakılan başlık varsayılan
     assert sent[1]["body"] == "Ödülün Bedava Latte kasada seni bekliyor 🎉"
 

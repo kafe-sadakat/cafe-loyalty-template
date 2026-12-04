@@ -31,7 +31,7 @@ TTL_TEST = 15 * 60
 VALID_AUDIENCES = {"all", "almost_there", "unclaimed_rewards", "inactive_30d"}
 AUDIENCE_LABELS = {
     "all": "Tüm Abone Müşteriler",
-    "almost_there": "Ödülüne 1-2 Damga Kalanlar",
+    "almost_there": "Ödülüne 1-2 Mühür Kalanlar",
     "unclaimed_rewards": "Ödülü Hazır Ama Kullanmayanlar",
     "inactive_30d": "30 Gündür Gelmeyenler",
 }
@@ -544,8 +544,8 @@ def log_notification(
 # ADR-45: otomatik bildirimlerin (damga eklendi / ödül hazır) başlık ve metni müdür panelinden düzenlenir. Boş bırakılan
 # alan varsayılana döner. Yer tutucular güvenli düz değiştirme ile doldurulur (str.format değil: süslü parantez hata vermez).
 AUTO_NOTIF_DEFAULTS = {
-    "notif_stamp_title": "{isletme} - Damgan eklendi ☕",
-    "notif_stamp_body": "Damgan eklendi ({damga}/{hedef}), ödüle {kalan} kaldı!",
+    "notif_stamp_title": "{isletme} - Mührün eklendi ☕",
+    "notif_stamp_body": "Mührün eklendi ({damga}/{hedef}), ödüle {kalan} kaldı!",
     "notif_reward_title": "{isletme} - Ödülün hazır! 🎁",
     "notif_reward_body": "Tebrikler! Ödülün hazır: {odul}. Kasada personel kartı ile hemen kullanabilirsin.",
 }
@@ -637,7 +637,7 @@ def notify_customer_after_stamp(
 
         log_notification(conn, kind=kind, title=title, audience=f"customer:{customer_id}", sent_count=sent, failed_count=failed)
     except Exception as exc:
-        logger.warning("Otomatik damga/ödül bildirimi sırasında hata (yutuldu): %s", str(exc))
+        logger.warning("Otomatik mühür/ödül bildirimi sırasında hata (yutuldu): %s", str(exc))
 
     return {"sent": sent, "failed": failed}
 

@@ -47,7 +47,7 @@ def _customer(phone, marketing=False):
 
 
 def _create(mgr, **kw):
-    body = {"title": "Instagram'da Takip Et", "description": "Takip et, +1 damga kazan", "badge": "ÖDÜLLÜ",
+    body = {"title": "Instagram'da Takip Et", "description": "Takip et, +1 mühür kazan", "badge": "ÖDÜLLÜ",
             "reward_stamps": 1, "action_url": "https://instagram.com/kahvedukkanim", "action_label": "Takip Et", **kw}
     r = mgr.post("/api/admin/campaigns/create", json=body).json()
     assert r["status"] == "success", r
@@ -289,9 +289,9 @@ def test_monthly_report_lists_campaign_stamp_with_name_and_approver(client):
     month = get_istanbul_now().strftime("%Y-%m")
     wb = load_workbook(io.BytesIO(mgr.get(f"/api/admin/reports/monthly-export?format=xlsx&month={month}").content))
     rows = [[c.value for c in r] for r in wb["İşlem Geçmişi"].iter_rows(min_row=6) if r[0].value]
-    assert any(r[4] == "Kampanya Ödülü Aldı (+1 Damga) — ⭐ Google Yorum Ödülü" and r[5] == "mudur" for r in rows)
+    assert any(r[4] == "Kampanya Ödülü Aldı (+1 Mühür) — ⭐ Google Yorum Ödülü" and r[5] == "mudur" for r in rows)
     summary = {r[0].value: r[1].value for r in wb["Özet"].iter_rows(min_row=6, max_row=20)}
-    assert summary["Kampanya ödülü (damga)"] == 1
+    assert summary["Kampanya ödülü (mühür)"] == 1
 
 
 def test_panels_render_reward_ui_and_card_deep_link(client):

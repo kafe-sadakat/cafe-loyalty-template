@@ -22,7 +22,7 @@ def _seed(mgr):
     assert ok(mgr.post("/api/admin/campaigns/create", json={
         "title": "Hafta Sonu Kahve Saati", "description": "İkinci kahve %50", "badge": "HAFTA SONU"}))
     assert ok(mgr.post("/api/admin/campaigns/create", json={
-        "title": "Instagram'da Takip Et", "description": "Takip et, +1 damga kazan", "badge": "ÖDÜLLÜ",
+        "title": "Instagram'da Takip Et", "description": "Takip et, +1 mühür kazan", "badge": "ÖDÜLLÜ",
         "reward_stamps": 1, "action_url": "https://instagram.com/x", "action_label": "Takip Et"}))
     assert ok(mgr.post("/api/admin/products/create", json={
         "name": "Çikolatalı Sufle", "price": 200, "discount_price": 150, "discount_label": "%25 İndirim",
@@ -46,7 +46,7 @@ def test_guest_page_shows_menu_and_campaigns_without_app_shell(client):
         assert needle in html, needle
     # pasif ürün ve damga veren görev (giriş ister) misafirde yok
     assert "Gizli Tatlı Taslağı" not in html
-    assert "Instagram&#39;da Takip Et" not in html and "+1 damga" not in html
+    assert "Instagram&#39;da Takip Et" not in html and "+1 mühür" not in html
     # uygulama gibi görünmez: manifest, servis çalışanı, yükleme penceresi, giriş / damga yok
     for absent in ("manifest.webmanifest", "serviceWorker", "beforeinstallprompt", "apple-mobile-web-app-capable",
                    "user-scalable=no", "/api/", "auth-screen", "Telefon", "QR"):

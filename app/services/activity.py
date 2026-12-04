@@ -55,14 +55,14 @@ STATIC_CHANNELS = ("scan", "app")   # sabit adres: bekleme dolunca evden yeniden
 _CHANNEL_ACTION = {
     "scan": "Kasadaki QR / NFC'yi okuttu",
     "app": "Uygulama içinden kasadaki QR'ı okuttu",
-    "screen": "Kasa ekranındaki canlı damga QR'ını okuttu",
+    "screen": "Kasa ekranındaki canlı mühür QR'ını okuttu",
     "display": "Kasa QR Ekranındaki kodu okuttu",
     "nfc": "Kasadaki NFC etiketine dokundu",
 }
 _CHANNEL_PASSIVE = {
     "scan": "kasadaki QR / NFC okutuldu",
     "app": "kasadaki QR uygulama içinden okutuldu",
-    "screen": "kasa ekranındaki damga QR'ı okutuldu",
+    "screen": "kasa ekranındaki mühür QR'ı okutuldu",
     "display": "Kasa QR Ekranındaki kod okutuldu",
     "nfc": "kasadaki NFC etiketine dokunuldu",
 }
@@ -70,15 +70,15 @@ _CHANNEL_PASSIVE = {
 _CODE_NOUN = {
     "scan": ("tek kullanımlık QR açılışı", "tek kullanımlık QR açılışını"),
     "app": ("tek kullanımlık QR açılışı", "tek kullanımlık QR açılışını"),
-    "screen": ("kasa ekranındaki tek kullanımlık damga bağlantısı", "kasa ekranındaki tek kullanımlık damga bağlantısını"),
+    "screen": ("kasa ekranındaki tek kullanımlık mühür bağlantısı", "kasa ekranındaki tek kullanımlık mühür bağlantısını"),
     "display": ("Kasa QR Ekranının tek kullanımlık kodu", "Kasa QR Ekranının tek kullanımlık kodunu"),
     "nfc": ("NFC dokunuşu", "NFC dokunuşunu"),
 }
-_DEFAULT_NOUN = ("tek kullanımlık damga bağlantısı", "tek kullanımlık damga bağlantısını")
+_DEFAULT_NOUN = ("tek kullanımlık mühür bağlantısı", "tek kullanımlık mühür bağlantısını")
 _REGISTER_DETAIL = {
     "scan": "Kasadaki QR / NFC'yi okutup telefon numarasıyla kayıt oldu.",
     "app": "Uygulama içinden kasadaki QR'ı okutup kayıt oldu.",
-    "screen": "Kasa ekranındaki damga QR'ını okutup telefon numarasıyla kayıt oldu.",
+    "screen": "Kasa ekranındaki mühür QR'ını okutup telefon numarasıyla kayıt oldu.",
     "display": "Kasa QR Ekranındaki kodu okutup telefon numarasıyla kayıt oldu.",
     "nfc": "Kasadaki NFC etiketine dokunup telefon numarasıyla kayıt oldu.",
     "uygulama": "Uygulamada telefon numarasıyla kayıt oldu.",
@@ -386,13 +386,13 @@ def _retry_flags(conn: sqlite3.Connection, customer_id: Optional[int], via: str)
     app = _social(via)
     if app:
         flags.append(("link_social", f"Bağlantı {app} uygulamasının içinden açıldı. Kasadaki QR'ı kamerayla okutmak bu "
-                                     "uygulamayı açmaz; paylaşılan bir bağlantıyla damga denenmiş olabilir."))
+                                     "uygulamayı açmaz; paylaşılan bir bağlantıyla mühür denenmiş olabilir."))
     elif via in _RETRY_HOW:
-        flags.append(("link_retry", f"Damga {_RETRY_HOW[via]} yeniden istendi; kasadaki QR yeniden okutulmadan "
+        flags.append(("link_retry", f"Mühür {_RETRY_HOW[via]} yeniden istendi; kasadaki QR yeniden okutulmadan "
                                     "bağlantı tekrar kullanılmış olabilir."))
     attempts = (_denied_since_last_stamp(conn, customer_id) + 1) if customer_id else 1
     if attempts >= RETRY_FLAG_AT:
-        sentence = (f"Son damgasından bu yana {attempts}. kez damga denedi; bekleme süresi ya da günlük limit dolmadan "
+        sentence = (f"Son mühründen bu yana {attempts}. kez mühür denedi; bekleme süresi ya da günlük limit dolmadan "
                     "art arda deniyor.")
         if flags and flags[-1][0] == "link_retry":
             flags[-1] = ("link_retry", flags[-1][1] + " " + sentence)
@@ -426,8 +426,8 @@ def _cooldown_waiter(conn: sqlite3.Connection, customer_id: int, now: datetime) 
     ).fetchone()[0]
     if tries < 1:
         return None
-    return (f"Bekleme süresi içinde {tries} kez denedikten sonra süre dolar dolmaz damga aldı (bekleme saat "
-            f"{_hm(opened)} itibarıyla bitti, damga {_ago(now - opened)} sonra alındı). Sabit QR bağlantısını kaydedip "
+    return (f"Bekleme süresi içinde {tries} kez denedikten sonra süre dolar dolmaz mühür aldı (bekleme saat "
+            f"{_hm(opened)} itibarıyla bitti, mühür {_ago(now - opened)} sonra alındı). Sabit QR bağlantısını kaydedip "
             "bekleme bitince kasaya gelmeden yeniden açıyor olabilir.")
 
 
@@ -439,7 +439,7 @@ def record_claim(
     try:
         _record_claim(conn, result, trace, device_token, client, ip)
     except Exception as exc:  # pragma: no cover - savunma
-        logger.warning("İşlem kaydı yazılamadı (damga akışı etkilenmedi): %s", exc)
+        logger.warning("İşlem kaydı yazılamadı (mühür akışı etkilenmedi): %s", exc)
 
 
 def _record_claim(conn, result, trace, device_token, client, ip) -> None:  # noqa: C901 - durum başına tek dal
@@ -464,28 +464,28 @@ def _record_claim(conn, result, trace, device_token, client, ip) -> None:  # noq
         "stamps_after": result.get("current_stamps") if customer_id else None,
         "actor": (row["created_by"] or "") if (row is not None and channel == "screen") else "",
     }
-    action = _CHANNEL_ACTION.get(channel, "Damga istedi")
+    action = _CHANNEL_ACTION.get(channel, "Mühür istedi")
     nom, acc = _CODE_NOUN.get(channel, _DEFAULT_NOUN)
 
     if status == "success":
         if result.get("welcome_locked"):
-            safe_record(conn, "welcome_locked", "Kayıt oldu — hoş geldin damgası verilmedi", outcome=INFO,
-                        detail=("Bu numara ya da telefon daha önce hesabını silmiş. Hoş geldin damgası ömür boyu bir "
-                                "kez verildiği için bu kayıtta damga eklenmedi; sonraki ziyaretlerinde normal damga "
+            safe_record(conn, "welcome_locked", "Kayıt oldu — hoş geldin mührü verilmedi", outcome=INFO,
+                        detail=("Bu numara ya da telefon daha önce hesabını silmiş. Hoş geldin mührü ömür boyu bir "
+                                "kez verildiği için bu kayıtta mühür eklenmedi; sonraki ziyaretlerinde normal mühür "
                                 "alabilir."), **base)
             return
         fresh = bool(trace.get("fresh_registration"))
         progress = _progress(conn, base["stamps_after"], bool(result.get("reward_unlocked")))
         if fresh:
             # ADR-35: kayıt hediyesi ayrı olay (welcome_gift); bu okutuşun damgası normal damgadır
-            kind, title, detail = "stamp", "Damga verildi", f"{action}, kayıt oldu; kayıt hediyesinin yanında bu ziyaretin damgasını da aldı. {progress}"
+            kind, title, detail = "stamp", "Mühür verildi", f"{action}, kayıt oldu; kayıt hediyesinin yanında bu ziyaretin mührünü de aldı. {progress}"
         else:
-            kind, title, detail = "stamp", "Damga verildi", f"{action}; damga eklendi. {progress}"
+            kind, title, detail = "stamp", "Mühür verildi", f"{action}; mühür eklendi. {progress}"
         flags: list[tuple[str, str]] = []
         app = _social(via)
         if app:
-            flags.append(("link_social", f"Damga bağlantısı {app} uygulamasının içinden açıldı. Kasadaki QR'ı telefon "
-                                         "kamerasıyla okutmak ya da NFC'ye dokunmak bu uygulamayı açmaz; damga, bir "
+            flags.append(("link_social", f"Mühür bağlantısı {app} uygulamasının içinden açıldı. Kasadaki QR'ı telefon "
+                                         "kamerasıyla okutmak ya da NFC'ye dokunmak bu uygulamayı açmaz; mühür, bir "
                                          "mesajda ya da gönderide paylaşılan bağlantıyla kasaya gelmeden alınmış "
                                          "olabilir."))
         if channel in STATIC_CHANNELS and not fresh and customer_id:
@@ -497,18 +497,18 @@ def _record_claim(conn, result, trace, device_token, client, ip) -> None:  # noq
     elif status == "limit_reached":
         limit = _int_setting(conn, "daily_limit", 2)
         today = _today_stamps(conn, customer_id, now)
-        detail = (f"{action} ama bugün zaten {today} damga almış; günlük üst sınır {limit}. Damga eklenmedi, yarın "
+        detail = (f"{action} ama bugün zaten {today} mühür almış; günlük üst sınır {limit}. Mühür eklenmedi, yarın "
                   "yeniden alabilir.")
-        _record_flagged(conn, "daily_limit", "Damga verilmedi — günlük limit doldu", detail, DENIED,
+        _record_flagged(conn, "daily_limit", "Mühür verilmedi — günlük limit doldu", detail, DENIED,
                         _retry_flags(conn, customer_id, via), base)
 
     elif status == "interval_limit":
         minutes = _int_setting(conn, "min_interval_minutes", 0)
         last = _last_cooldown_stamp(conn, customer_id)
         nxt = parse_to_istanbul(result.get("next_stamp_at"))
-        detail = (f"{action} ama son damgasını {_when(last, now)} almıştı. Aynı ziyarette ikinci QR damgası verilmez "
-                  f"(bekleme {minutes} dk); yeni QR damgası en erken saat {_hm(nxt)} itibarıyla alınabilir.")
-        _record_flagged(conn, "cooldown", "Damga verilmedi — bekleme süresi dolmadı", detail, DENIED,
+        detail = (f"{action} ama son mührünü {_when(last, now)} almıştı. Aynı ziyarette ikinci QR mührü verilmez "
+                  f"(bekleme {minutes} dk); yeni QR mührü en erken saat {_hm(nxt)} itibarıyla alınabilir.")
+        _record_flagged(conn, "cooldown", "Mühür verilmedi — bekleme süresi dolmadı", detail, DENIED,
                         _retry_flags(conn, customer_id, via), base)
 
     elif status == "code_used":
@@ -521,44 +521,44 @@ def _record_claim(conn, result, trace, device_token, client, ip) -> None:  # noq
         if customer_id and owner == customer_id:
             elapsed = (now - used_at) if used_at else None
             if elapsed is None or elapsed <= SELF_REPLAY_GRACE:
-                safe_record(conn, "link_refresh", "Aynı bağlantı yeniden açıldı — damga yok", outcome=INFO,
+                safe_record(conn, "link_refresh", "Aynı bağlantı yeniden açıldı — mühür yok", outcome=INFO,
                             detail=(f"Bu {nom} {_when(used_at, now)} bu müşterinin işleminde kullanılmıştı; sayfa "
-                                    "yenilendi, geri dönüldü ya da aynı kod iki kez okutuldu. İkinci damga verilmedi."),
+                                    "yenilendi, geri dönüldü ya da aynı kod iki kez okutuldu. İkinci mühür verilmedi."),
                             **base)
                 return
-            safe_record(conn, "link_reused", "Damga verilmedi — kullanılmış bağlantı yeniden açıldı", outcome=DENIED,
+            safe_record(conn, "link_reused", "Mühür verilmedi — kullanılmış bağlantı yeniden açıldı", outcome=DENIED,
                         detail=(f"Müşteri, {_when(used_at, now)} kendi işleminde kullanılan {acc} yeniden açtı. "
-                                "Bağlantı tek kullanımlık olduğu için damga verilmedi."),
+                                "Bağlantı tek kullanımlık olduğu için mühür verilmedi."),
                         flagged=True,
-                        flag_note=(f"Kullandığı damga bağlantısını {_ago(elapsed)} sonra yeniden kullanmaya çalıştı: "
-                                   "bağlantıyı kaydedip ya da kopyalayıp yeniden açarak ikinci damga almak istemiş "
+                        flag_note=(f"Kullandığı mühür bağlantısını {_ago(elapsed)} sonra yeniden kullanmaya çalıştı: "
+                                   "bağlantıyı kaydedip ya da kopyalayıp yeniden açarak ikinci mühür almak istemiş "
                                    "olabilir."),
                         **base)
             return
         where = "bu müşterinin telefonunda" if customer_id else "kayıtlı olmayan bir telefonda"
-        safe_record(conn, "link_shared", "Damga verilmedi — başkasının bağlantısı", outcome=DENIED,
+        safe_record(conn, "link_shared", "Mühür verilmedi — başkasının bağlantısı", outcome=DENIED,
                     detail=(f"Bu {nom} {_when(used_at, now)} başka bir müşterinin işleminde kullanılmıştı; şimdi "
-                            f"{where} açılmak istendi. Damga verilmedi."),
+                            f"{where} açılmak istendi. Mühür verilmedi."),
                     flagged=True,
-                    flag_note=("Tek kullanımlık damga bağlantısı başka bir telefona geçmiş: bağlantı kopyalanıp "
+                    flag_note=("Tek kullanımlık mühür bağlantısı başka bir telefona geçmiş: bağlantı kopyalanıp "
                                "paylaşılmış ya da ekranın fotoğrafı başkasına gönderilmiş olabilir. Bağlantı yalnızca "
-                               "kasada okutan kişiye damga verir."),
+                               "kasada okutan kişiye mühür verir."),
                     related_customer_id=owner, **base)
 
     elif status == "code_held":
         where = "bu müşterinin telefonunda" if customer_id else "başka bir telefonda"
-        safe_record(conn, "link_shared", "Damga verilmedi — bağlantı başka telefonda açık", outcome=DENIED,
+        safe_record(conn, "link_shared", "Mühür verilmedi — bağlantı başka telefonda açık", outcome=DENIED,
                     detail=(f"Bu {nom}, kayıt olmak üzere olan başka bir telefona ayrılmışken {where} da açılmak "
-                            "istendi. Damga verilmedi."),
+                            "istendi. Mühür verilmedi."),
                     flagged=True,
-                    flag_note=("Aynı damga bağlantısı aynı anda iki farklı telefonda açıldı: bağlantı paylaşılmış ya "
+                    flag_note=("Aynı mühür bağlantısı aynı anda iki farklı telefonda açıldı: bağlantı paylaşılmış ya "
                                "da kopyalanmış olabilir."),
                     **base)
 
     elif status == "code_expired" and trace.get("nfc_stale"):
-        safe_record(conn, "nfc_stale", "Damga verilmedi — eski NFC dokunuşu", outcome=DENIED,
+        safe_record(conn, "nfc_stale", "Mühür verilmedi — eski NFC dokunuşu", outcome=DENIED,
                     detail=("Daha önce okunmuş eski bir NFC dokunuş adresi açıldı (etiketin sayacı bu adresten ileri "
-                            "gitmişti); damga verilmedi."),
+                            "gitmişti); mühür verilmedi."),
                     flagged=True,
                     flag_note=("Eski NFC adresi kaydedilip ya da kopyalanıp sonradan açılmış olabilir; her dokunuşun "
                                "adresi yalnızca bir kez geçerlidir."),
@@ -568,30 +568,30 @@ def _record_claim(conn, result, trace, device_token, client, ip) -> None:  # noq
         created = parse_to_istanbul(row["created_at"]) if row is not None else None
         ends = parse_to_istanbul((row["held_until"] or row["expires_at"])) if row is not None else None
         valid_for = _ago(ends - created) if (created and ends and ends > created) else "kısa bir süre"
-        safe_record(conn, "link_expired", "Damga verilmedi — süresi dolmuş bağlantı", outcome=DENIED,
+        safe_record(conn, "link_expired", "Mühür verilmedi — süresi dolmuş bağlantı", outcome=DENIED,
                     detail=(f"Bu {nom} {_when(created, now)} oluşturulmuştu ve {valid_for} geçerliydi; açıldığında "
-                            "süresi dolmuştu. Damga verilmedi."),
+                            "süresi dolmuştu. Mühür verilmedi."),
                     flagged=True,
-                    flag_note=("Süresi dolmuş damga bağlantısı açıldı: bağlantı kasada açıldıktan sonra saklanıp "
+                    flag_note=("Süresi dolmuş mühür bağlantısı açıldı: bağlantı kasada açıldıktan sonra saklanıp "
                                "sonradan (ör. kasadan ayrıldıktan sonra) yeniden açılmış olabilir. Zayıf internet ya "
                                "da kayıt formunda uzun bekleme de buna yol açabilir."),
                     **base)
 
     elif status == "code_invalid":
-        safe_record(conn, "link_invalid", "Damga verilmedi — geçersiz bağlantı", outcome=DENIED,
-                    detail=("Sistemde olmayan bir damga kodu gönderildi (bağlantı elle yazılmış, değiştirilmiş ya da "
+        safe_record(conn, "link_invalid", "Mühür verilmedi — geçersiz bağlantı", outcome=DENIED,
+                    detail=("Sistemde olmayan bir mühür kodu gönderildi (bağlantı elle yazılmış, değiştirilmiş ya da "
                             "uydurulmuş)."),
                     flagged=True,
-                    flag_note=("Damga bağlantısı uydurulmuş ya da değiştirilmiş olabilir. Gerçek damga bağlantıları "
+                    flag_note=("Mühür bağlantısı uydurulmuş ya da değiştirilmiş olabilir. Gerçek mühür bağlantıları "
                                "yalnızca kasadaki QR, ekran ya da NFC etiketinden gelir."),
                     **base)
 
     elif status == "nfc_invalid":
-        safe_record(conn, "nfc_invalid", "Damga verilmedi — NFC imzası tutmadı", outcome=DENIED,
-                    detail="NFC dokunuş adresinin imzası doğrulanamadı; damga verilmedi.",
+        safe_record(conn, "nfc_invalid", "Mühür verilmedi — NFC imzası tutmadı", outcome=DENIED,
+                    detail="NFC dokunuş adresinin imzası doğrulanamadı; mühür verilmedi.",
                     flagged=True,
                     flag_note=("NFC adresi elle değiştirilmiş ya da uydurulmuş olabilir. Etiket yeni programlandıysa "
-                               "Müdür → QR Kodlar → Damga Güvenliği'ndeki anahtarları kontrol edin."),
+                               "Müdür → QR Kodlar → Mühür Güvenliği'ndeki anahtarları kontrol edin."),
                     **base)
 
     elif status == "nfc_unavailable":
@@ -599,24 +599,24 @@ def _record_claim(conn, result, trace, device_token, client, ip) -> None:  # noq
                     detail=str(result.get("message") or "NFC etiketi devre dışı ya da henüz kurulmadı."), **base)
 
     elif status == "need_auth":
-        passive = _CHANNEL_PASSIVE.get(channel, "damga bağlantısı açıldı")
-        tail = ("kayıt ekranı açıldı (Kayıt QR'ı damga vermez)." if trace.get("kayit_qr")
-                else "kayıt ekranı açıldı (basılı QR şu an damga vermez)." if trace.get("register_only")
-                else "numara ve aydınlatma onayı ekranı açıldı. Numara girilince kayıt ve damga işlenir.")
+        passive = _CHANNEL_PASSIVE.get(channel, "mühür bağlantısı açıldı")
+        tail = ("kayıt ekranı açıldı (Kayıt QR'ı mühür vermez)." if trace.get("kayit_qr")
+                else "kayıt ekranı açıldı (basılı QR şu an mühür vermez)." if trace.get("register_only")
+                else "numara ve aydınlatma onayı ekranı açıldı. Numara girilince kayıt ve mühür işlenir.")
         safe_record(conn, "qr_opened", "QR okutuldu — kayıt bekleniyor", outcome=INFO,
                     detail=f"Kayıtlı olmayan bir telefondan {passive}; {tail}", **base)
 
     elif status == "registration_qr":
-        detail = ("Kayıt / Uygulama QR'ını okuttu; bu QR sistemi açar, damga vermez. Damga kasadaki Damga QR'ından "
+        detail = ("Kayıt / Uygulama QR'ını okuttu; bu QR sistemi açar, mühür vermez. Mühür kasadaki Mühür QR'ından "
                   "(ya da NFC, kasiyer) alınır." if trace.get("kayit_qr") else
                   "Kayıt QR'ını okuttu. Basılı QR şu an yalnızca kayıt ve uygulama için (Müdür → QR "
-                  "Kodlar → Damga Güvenliği); damga NFC 424 DNA etiketi, QR ekranı, canlı kod ya da "
+                  "Kodlar → Mühür Güvenliği); mühür NFC 424 DNA etiketi, QR ekranı, canlı kod ya da "
                   "kasiyerle verilir.")
-        safe_record(conn, "register_qr", "Kayıt QR'ı okutuldu — damga vermez", outcome=INFO, detail=detail, **base)
+        safe_record(conn, "register_qr", "Kayıt QR'ı okutuldu — mühür vermez", outcome=INFO, detail=detail, **base)
 
     elif status == "error":   # seal_inactive
         safe_record(conn, "seal_inactive", "Devre dışı QR okutuldu", outcome=INFO,
-                    detail="Devre dışı bırakılmış eski bir QR / NFC okutuldu; damga açılmadı.", **base)
+                    detail="Devre dışı bırakılmış eski bir QR / NFC okutuldu; mühür açılmadı.", **base)
 
 
 # ------------------------------------------------------------------ kayıt, cihaz, bağlantı paylaşımı
@@ -638,7 +638,7 @@ def record_device_switch(conn: sqlite3.Connection, customer_id: int, previous_cu
                 detail=("Bu telefon daha önce başka bir müşteri hesabıyla kullanılıyordu; şimdi farklı bir numarayla bu "
                         "hesaba giriş yapıldı."),
                 flagged=True,
-                flag_note=("Aynı telefonda birden fazla numarayla hesap açılıp damga toplanıyor olabilir (bir kişinin "
+                flag_note=("Aynı telefonda birden fazla numarayla hesap açılıp mühür toplanıyor olabilir (bir kişinin "
                            "iki hesabı). Telefonu birlikte kullanan aile üyeleri de bu duruma yol açabilir."),
                 related_customer_id=previous_customer_id, ip=ip, device_token=device_token)
     _add_fraud_points(conn, ["device_switch"], customer_id, device_token, ip)
@@ -658,19 +658,19 @@ def record_link_preview(conn: sqlite3.Connection, bot: str, path_kind: str, *, i
         if path_kind == "code" and code_row is not None:
             related = code_row["used_by_customer_id"]
             created = parse_to_istanbul(code_row["created_at"])
-            detail = (f"Kasa ekranındaki tek kullanımlık damga bağlantısı (oluşturulma: {_hm(created, get_istanbul_now())}) "
+            detail = (f"Kasa ekranındaki tek kullanımlık mühür bağlantısı (oluşturulma: {_hm(created, get_istanbul_now())}) "
                       f"{bot} üzerinden paylaşıldı: uygulama bağlantının önizlemesini çekti."
                       + (" Bu bağlantı daha önce bir müşterinin işleminde kullanılmıştı." if related else ""))
-            note = ("Damga bağlantısı mesajla başkasına gönderiliyor. Kullanılmış ya da süresi dolmuş bağlantı damga "
-                    "vermez; kullanılmamış bağlantıyı alan kişi kasaya gelmeden damga almaya çalışabilir.")
+            note = ("Mühür bağlantısı mesajla başkasına gönderiliyor. Kullanılmış ya da süresi dolmuş bağlantı mühür "
+                    "vermez; kullanılmamış bağlantıyı alan kişi kasaya gelmeden mühür almaya çalışabilir.")
         elif path_kind == "nfc":
             detail = f"Kasadaki NFC etiketinin dokunuş adresi {bot} üzerinden paylaşıldı: uygulama bağlantının önizlemesini çekti."
-            note = "NFC dokunuş adresi mesajla başkasına gönderiliyor; her dokunuş adresi tek kullanımlıktır, bu adresle yeni damga alınamaz."
+            note = "NFC dokunuş adresi mesajla başkasına gönderiliyor; her dokunuş adresi tek kullanımlıktır, bu adresle yeni mühür alınamaz."
         else:
             detail = (f"Kasadaki QR'ın adresi {bot} üzerinden bir sohbete gönderildi: uygulama bağlantının önizlemesini "
                       "çekti. Paylaşanın kim olduğu görünmez (önizlemeyi uygulama çeker).")
             note = ("Kasa QR bağlantısı mesajla paylaşılıyor. Bağlantıyı alan kişi kasaya gelmeden açarsa yalnızca "
-                    "bekleme süresi ve günlük limit onu durdurur; tamamen kapatmak için Müdür → QR Kodlar → Damga "
+                    "bekleme süresi ve günlük limit onu durdurur; tamamen kapatmak için Müdür → QR Kodlar → Mühür "
                     "Güvenliği'ndeki NFC 424 DNA etiketi ya da QR ekranı kullanılabilir.")
         record(conn, "link_preview", "Bağlantı mesajlaşma uygulamasında paylaşıldı", outcome=INFO, channel="link",
                detail=detail, flagged=True, flag_note=note, related_customer_id=related, ip=ip)
@@ -681,17 +681,17 @@ def record_link_preview(conn: sqlite3.Connection, bot: str, path_kind: str, *, i
 # ------------------------------------------------------------------ kasa / müdür / hediye işlemleri
 def record_staff_stamp(conn: sqlite3.Connection, customer_id: int, staff_name: str, stamps_after: Optional[int],
                        reward_unlocked: bool, ip: str = "") -> None:
-    detail = f"Kasiyer {staff_name} +1 damga bastı. {_progress(conn, stamps_after, reward_unlocked)}".strip()
-    safe_record(conn, "staff_stamp", "Kasiyer +1 damga bastı", customer_id=customer_id, outcome=OK, channel="kasa",
+    detail = f"Kasiyer {staff_name} +1 mühür bastı. {_progress(conn, stamps_after, reward_unlocked)}".strip()
+    safe_record(conn, "staff_stamp", "Kasiyer +1 mühür bastı", customer_id=customer_id, outcome=OK, channel="kasa",
                 detail=detail, actor=staff_name, stamps_after=stamps_after, ip=ip)
 
 
 def record_staff_denied(conn: sqlite3.Connection, customer_id: int, staff_name: str, today: int, limit: int,
                         stamps_after: Optional[int] = None, ip: str = "") -> None:
-    safe_record(conn, "staff_denied", "Kasiyer damgası verilmedi — günlük limit", customer_id=customer_id,
+    safe_record(conn, "staff_denied", "Kasiyer mührü verilmedi — günlük limit", customer_id=customer_id,
                 outcome=DENIED, channel="kasa", actor=staff_name, stamps_after=stamps_after, ip=ip,
-                detail=(f"Kasiyer {staff_name} +1 damga basmak istedi; müşteri bugün {today} damga almış, günlük üst "
-                        f"sınır {limit}. Damga eklenmedi."))
+                detail=(f"Kasiyer {staff_name} +1 mühür basmak istedi; müşteri bugün {today} mühür almış, günlük üst "
+                        f"sınır {limit}. Mühür eklenmedi."))
 
 
 def record_redeem(conn: sqlite3.Connection, customer_id: int, actor: str, ok: bool = True, reason: str = "",
@@ -711,27 +711,27 @@ def record_admin_stamp(conn: sqlite3.Connection, customer_id: int, delta: int, a
                        stamps_after: Optional[int] = None, reward_unlocked: bool = False) -> None:
     who = f"Müdür ({actor_username})" if actor_username else "Müdür"
     if delta > 0:
-        safe_record(conn, "admin_stamp", "Müdür +1 damga ekledi", customer_id=customer_id, outcome=OK, channel="panel",
+        safe_record(conn, "admin_stamp", "Müdür +1 mühür ekledi", customer_id=customer_id, outcome=OK, channel="panel",
                     actor=actor_username, stamps_after=stamps_after,
-                    detail=f"{who} panelden +1 damga ekledi. {_progress(conn, stamps_after, reward_unlocked)}".strip())
+                    detail=f"{who} panelden +1 mühür ekledi. {_progress(conn, stamps_after, reward_unlocked)}".strip())
     else:
-        safe_record(conn, "admin_unstamp", "Müdür 1 damga düşürdü", customer_id=customer_id, outcome=INFO,
+        safe_record(conn, "admin_unstamp", "Müdür 1 mühür düşürdü", customer_id=customer_id, outcome=INFO,
                     channel="panel", actor=actor_username, stamps_after=stamps_after,
-                    detail=f"{who} panelden 1 damga düşürdü (damga iptal edildi). {_progress(conn, stamps_after, False)}".strip())
+                    detail=f"{who} panelden 1 mühür düşürdü (mühür iptal edildi). {_progress(conn, stamps_after, False)}".strip())
 
 
 def record_admin_set(conn: sqlite3.Connection, customer_id: int, old: int, new: int) -> None:
-    safe_record(conn, "admin_set", "Müdür damga sayısını ayarladı", customer_id=customer_id, outcome=INFO,
+    safe_record(conn, "admin_set", "Müdür mühür sayısını ayarladı", customer_id=customer_id, outcome=INFO,
                 channel="panel", stamps_after=new,
-                detail=f"Müdür panelden karttaki damga sayısını {old} → {new} olarak ayarladı.")
+                detail=f"Müdür panelden karttaki mühür sayısını {old} → {new} olarak ayarladı.")
 
 
 def record_bonus(conn: sqlite3.Connection, customer_id: int, source: str, stamps_after: Optional[int],
                  reward_unlocked: bool) -> None:
     why = "Uygulamayı telefonuna yüklediği" if source == "bonus_pwa" else "Bildirimleri açtığı"
-    safe_record(conn, "bonus_stamp", "Hediye damga verildi", customer_id=customer_id, outcome=OK, channel="uygulama",
+    safe_record(conn, "bonus_stamp", "Hediye mühür verildi", customer_id=customer_id, outcome=OK, channel="uygulama",
                 stamps_after=stamps_after,
-                detail=(f"{why} için tek seferlik +1 hediye damga verildi (günlük limite sayılmaz). "
+                detail=(f"{why} için tek seferlik +1 hediye mühür verildi (günlük limite sayılmaz). "
                         f"{_progress(conn, stamps_after, reward_unlocked)}").strip())
 
 
@@ -740,7 +740,7 @@ def record_welcome_gift(conn: sqlite3.Connection, customer_id: int, channel: str
     """ADR-35: yeni kayda verilen tek seferlik +1 kayıt hediyesi (günlük limite sayılmaz, bekleme başlatmaz)."""
     safe_record(conn, "welcome_gift", "Kayıt hediyesi verildi", customer_id=customer_id, outcome=OK,
                 channel=channel or "uygulama", stamps_after=stamps_after,
-                detail=("Kayıt olduğu için tek seferlik +1 hediye damga verildi (günlük limite sayılmaz). "
+                detail=("Kayıt olduğu için tek seferlik +1 hediye mühür verildi (günlük limite sayılmaz). "
                         f"{_progress(conn, stamps_after, reward_unlocked)}").strip())
 
 
@@ -749,21 +749,21 @@ def record_campaign(conn: sqlite3.Connection, customer_id: int, title: str, appr
                     reward_unlocked: bool = False) -> None:
     label = actor_parts(who)[1] if ":" in (who or "") else (who or "Müdür")
     if approved:
-        safe_record(conn, "campaign_stamp", "Kampanya damgası verildi", customer_id=customer_id, outcome=OK,
+        safe_record(conn, "campaign_stamp", "Kampanya mührü verildi", customer_id=customer_id, outcome=OK,
                     channel="kampanya", actor=label, stamps_after=stamps_after,
-                    detail=(f"“{title}” görevi doğrulandı: +{stamps} damga (onaylayan: {label}). "
+                    detail=(f"“{title}” görevi doğrulandı: +{stamps} mühür (onaylayan: {label}). "
                             f"{_progress(conn, stamps_after, reward_unlocked)}").strip())
     else:
         safe_record(conn, "campaign_rejected", "Kampanya görevi reddedildi", customer_id=customer_id, outcome=INFO,
                     channel="kampanya", actor=label, stamps_after=stamps_after,
-                    detail=f"“{title}” görevi reddedildi: {reason or 'yorum bulunamadı'} (inceleyen: {label}). Damga verilmedi.")
+                    detail=f"“{title}” görevi reddedildi: {reason or 'yorum bulunamadı'} (inceleyen: {label}). Mühür verilmedi.")
 
 
 def record_fraud_review(conn: sqlite3.Connection, customer_id: int, action: str, actor: str = "") -> None:
     who = actor_parts(actor)[1]
     if action == "reset_stamps":
-        title = "Şüphe incelemesi: damgalar sıfırlandı"
-        detail = f"{who} olası kötüye kullanım notlarını inceledi ve müşterinin tüm damgalarını ve bekleyen hediyelerini iptal etti."
+        title = "Şüphe incelemesi: mühürler sıfırlandı"
+        detail = f"{who} olası kötüye kullanım notlarını inceledi ve müşterinin tüm mühürlerini ve bekleyen hediyelerini iptal etti."
     else:
         title = "Şüphe incelemesi: uyarı kapatıldı"
         detail = f"{who} olası kötüye kullanım notlarını inceledi ve uyarıyı kapattı (önceki notlar 'İncelendi' görünür)."
@@ -990,43 +990,43 @@ def summary(conn: sqlite3.Connection, days: int = 7) -> dict[str, Any]:
 
 # ------------------------------------------------------------------ geçmiş verinin bir kez aktarılması
 _BACKFILL_STAMPS = {
-    "qr": ("stamp", "Damga verildi", "scan", "Kasadaki QR / NFC ile damga aldı."),
-    "welcome": ("welcome_stamp", "Hoş geldin damgası verildi", "scan", "Kasadaki QR ile kayıt olup ilk damgasını aldı."),
-    "staff": ("staff_stamp", "Kasiyer +1 damga bastı", "kasa", "Kasiyer +1 damga bastı."),
-    "admin": ("admin_stamp", "Müdür +1 damga ekledi", "panel", "Müdür panelden +1 damga ekledi."),
-    "bonus_pwa": ("bonus_stamp", "Hediye damga verildi", "uygulama", "Uygulamayı telefonuna yüklediği için +1 hediye damga verildi."),
-    "bonus_notif": ("bonus_stamp", "Hediye damga verildi", "uygulama", "Bildirimleri açtığı için +1 hediye damga verildi."),
-    "campaign": ("campaign_stamp", "Kampanya damgası verildi", "kampanya", "Ödüllü kampanya görevi doğrulandı: +1 damga."),
+    "qr": ("stamp", "Mühür verildi", "scan", "Kasadaki QR / NFC ile mühür aldı."),
+    "welcome": ("welcome_stamp", "Hoş geldin mührü verildi", "scan", "Kasadaki QR ile kayıt olup ilk mührünü aldı."),
+    "staff": ("staff_stamp", "Kasiyer +1 mühür bastı", "kasa", "Kasiyer +1 mühür bastı."),
+    "admin": ("admin_stamp", "Müdür +1 mühür ekledi", "panel", "Müdür panelden +1 mühür ekledi."),
+    "bonus_pwa": ("bonus_stamp", "Hediye mühür verildi", "uygulama", "Uygulamayı telefonuna yüklediği için +1 hediye mühür verildi."),
+    "bonus_notif": ("bonus_stamp", "Hediye mühür verildi", "uygulama", "Bildirimleri açtığı için +1 hediye mühür verildi."),
+    "campaign": ("campaign_stamp", "Kampanya mührü verildi", "kampanya", "Ödüllü kampanya görevi doğrulandı: +1 mühür."),
 }
 _BACKFILL_CODES = {
-    "limit": ("daily_limit", "Damga verilmedi — günlük limit doldu", DENIED, "QR okuttu ama günlük damga limiti dolmuştu; damga eklenmedi."),
-    "cooldown": ("cooldown", "Damga verilmedi — bekleme süresi dolmadı", DENIED,
-                 "QR okuttu ama aynı ziyarette damga almıştı (bekleme süresi dolmamıştı); damga eklenmedi."),
-    "welcome_locked": ("welcome_locked", "Kayıt oldu — hoş geldin damgası verilmedi", INFO,
-                       "Daha önce hesabını silmiş numara / telefon; hoş geldin damgası verilmedi."),
+    "limit": ("daily_limit", "Mühür verilmedi — günlük limit doldu", DENIED, "QR okuttu ama günlük mühür limiti dolmuştu; mühür eklenmedi."),
+    "cooldown": ("cooldown", "Mühür verilmedi — bekleme süresi dolmadı", DENIED,
+                 "QR okuttu ama aynı ziyarette mühür almıştı (bekleme süresi dolmamıştı); mühür eklenmedi."),
+    "welcome_locked": ("welcome_locked", "Kayıt oldu — hoş geldin mührü verilmedi", INFO,
+                       "Daha önce hesabını silmiş numara / telefon; hoş geldin mührü verilmedi."),
 }
 _BACKFILL_FRAUD = {
-    "claim_replay": ("link_shared", "Damga verilmedi — başkasının bağlantısı",
-                     "Tek kullanımlık damga bağlantısı başka bir telefonda yeniden açıldı.",
-                     "Bağlantı kopyalanıp paylaşılmış olabilir; tek kullanımlık bağlantı yalnızca kasada okutan kişiye damga verir."),
-    "stamp_code_reused": ("link_reused", "Damga verilmedi — kullanılmış bağlantı yeniden açıldı",
-                          "Müşteri kendisine damga veren bağlantıyı 5 dakikadan sonra yeniden açtı.",
-                          "Bağlantıyı kaydedip yeniden açarak ikinci damga almak istemiş olabilir."),
-    "stamp_code_expired": ("link_expired", "Damga verilmedi — süresi dolmuş bağlantı",
-                           "Süresi dolmuş bir damga bağlantısı açıldı.",
+    "claim_replay": ("link_shared", "Mühür verilmedi — başkasının bağlantısı",
+                     "Tek kullanımlık mühür bağlantısı başka bir telefonda yeniden açıldı.",
+                     "Bağlantı kopyalanıp paylaşılmış olabilir; tek kullanımlık bağlantı yalnızca kasada okutan kişiye mühür verir."),
+    "stamp_code_reused": ("link_reused", "Mühür verilmedi — kullanılmış bağlantı yeniden açıldı",
+                          "Müşteri kendisine mühür veren bağlantıyı 5 dakikadan sonra yeniden açtı.",
+                          "Bağlantıyı kaydedip yeniden açarak ikinci mühür almak istemiş olabilir."),
+    "stamp_code_expired": ("link_expired", "Mühür verilmedi — süresi dolmuş bağlantı",
+                           "Süresi dolmuş bir mühür bağlantısı açıldı.",
                            "Bağlantı kasada açıldıktan sonra saklanıp sonradan açılmış olabilir."),
-    "qr_invalid": ("link_invalid", "Damga verilmedi — geçersiz bağlantı",
-                   "Sistemde olmayan ya da imzası bozuk bir damga bağlantısı denendi.",
-                   "Damga bağlantısı uydurulmuş ya da değiştirilmiş olabilir."),
-    "qr_expired": ("link_expired", "Damga verilmedi — eski güvenli QR",
-                   "Süresi dolmuş güvenli (dinamik) kasa QR'ı ile damga istendi.",
+    "qr_invalid": ("link_invalid", "Mühür verilmedi — geçersiz bağlantı",
+                   "Sistemde olmayan ya da imzası bozuk bir mühür bağlantısı denendi.",
+                   "Mühür bağlantısı uydurulmuş ya da değiştirilmiş olabilir."),
+    "qr_expired": ("link_expired", "Mühür verilmedi — eski güvenli QR",
+                   "Süresi dolmuş güvenli (dinamik) kasa QR'ı ile mühür istendi.",
                    "QR'ın fotoğrafı ya da eski bağlantısı sonradan kullanılmış olabilir."),
-    "qr_missing": ("link_expired", "Damga verilmedi — eski güvenli QR",
+    "qr_missing": ("link_expired", "Mühür verilmedi — eski güvenli QR",
                    "Güvenli kasa QR'ı açıkken zaman damgası olmayan eski bir bağlantı kullanıldı.",
                    "Basılı QR'ın fotoğrafı ya da eski bağlantısı kullanılmış olabilir."),
-    "nfc_invalid": ("nfc_invalid", "Damga verilmedi — NFC imzası tutmadı", "NFC dokunuş adresinin imzası doğrulanamadı.",
+    "nfc_invalid": ("nfc_invalid", "Mühür verilmedi — NFC imzası tutmadı", "NFC dokunuş adresinin imzası doğrulanamadı.",
                     "NFC adresi elle değiştirilmiş ya da uydurulmuş olabilir."),
-    "nfc_stale": ("nfc_stale", "Damga verilmedi — eski NFC dokunuşu", "Daha önce okunmuş eski bir NFC dokunuş adresi açıldı.",
+    "nfc_stale": ("nfc_stale", "Mühür verilmedi — eski NFC dokunuşu", "Daha önce okunmuş eski bir NFC dokunuş adresi açıldı.",
                   "Eski NFC adresi kaydedilip sonradan açılmış olabilir."),
 }
 _OLD = " (geçmiş kayıt)"
@@ -1049,11 +1049,11 @@ def backfill_once(conn: sqlite3.Connection) -> int:
         for s in conn.execute("SELECT customer_id, created_at, source, actor, note, voided_at, voided_reason FROM stamps"):
             kind, title, channel, detail = _BACKFILL_STAMPS.get(s["source"] or "qr", _BACKFILL_STAMPS["qr"])
             if s["source"] == "campaign" and s["note"]:
-                detail = f"Ödüllü kampanya “{s['note']}” görevi doğrulandı: +1 damga."
+                detail = f"Ödüllü kampanya “{s['note']}” görevi doğrulandı: +1 mühür."
             if s["actor"] and kind in ("staff_stamp", "admin_stamp", "campaign_stamp"):
                 detail = detail.rstrip(".") + f" (işlemi yapan: {s['actor']})."
             if s["voided_at"]:
-                detail += f" Bu damga sonradan iptal edildi: {s['voided_reason'] or 'neden belirtilmedi'}."
+                detail += f" Bu mühür sonradan iptal edildi: {s['voided_reason'] or 'neden belirtilmedi'}."
             add(s["created_at"], s["customer_id"], kind, OK, channel, title, detail, actor=s["actor"] or "")
         for r in conn.execute("SELECT customer_id, redeemed_at, redeemed_by FROM rewards WHERE redeemed_at IS NOT NULL"):
             who = f" (işlemi yapan: {r['redeemed_by']})" if r["redeemed_by"] else ""

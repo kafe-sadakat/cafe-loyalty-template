@@ -49,7 +49,7 @@
   <!-- Katman (z-index) düzeni + onay kutusu / bildirim durumu stilleri. Tailwind derlemesine bağlı DEĞİL (z-[125] gibi keyfi
        sınıflar app.css'te üretilmemişti; modal z-index'siz kalıp sadakat kartının altında görünüyordu). -->
   <style>
-    /* 1. Sadakat kartı kendi yığın bağlamında kalır: içindeki z-10 katmanlar (damgalar, "SADAKAT KARTIM") modalların üstüne çıkamaz */
+    /* 1. Sadakat kartı kendi yığın bağlamında kalır: içindeki z-10 katmanlar (mühürler, "SADAKAT KARTIM") modalların üstüne çıkamaz */
     .loyalty-card { position: relative; z-index: 1 !important; isolation: isolate; }
     .stamp-grid, .stamp-item { position: relative; z-index: 1 !important; }
     /* 2. Tüm modallar <body> kökünde, en üst katmanda. Görünürlük hidden/flex sınıflarıyla yönetilir (burada display yok). */
@@ -116,16 +116,16 @@
       <div id="auth-pending-claim-box" class="{% if not initial_claim_token %}hidden{% endif %} mb-5 p-4 rounded-2xl bg-secondary-container/50 border border-secondary/20 flex items-center gap-3">
         <span class="material-symbols-outlined text-primary text-2xl">verified</span>
         <div class="text-xs text-on-surface">
-          <p class="font-bold text-primary">Damganız hazır!</p>
-          <p>Telefon numaranızı bir kez girin: hesabınız açılır ve bu okutmanın damgası hemen işlenir.</p>
+          <p class="font-bold text-primary">Mührünüz hazır!</p>
+          <p>Telefon numaranızı bir kez girin: hesabınız açılır ve bu okutmanın mührü hemen işlenir.</p>
         </div>
       </div>
 
       <div id="auth-gift-note" class="{% if initial_claim_token %}hidden{% endif %} mb-5 p-4 rounded-2xl bg-secondary-container/50 border border-secondary/20 flex items-center gap-3">
         <span class="material-symbols-outlined text-primary text-2xl">redeem</span>
         <div class="text-xs text-on-surface">
-          <p class="font-bold text-primary">Kayıt hediyesi: +1 damga</p>
-          <p>Yeni üye olarak kayıt olunca kartına 1 damga hediye eklenir.{% if entry == 'kayit' %} Bu QR yalnızca uygulamayı açar ve kayıt içindir; satın alma damgası kasadaki “Damga” QR'ından alınır.{% endif %}</p>
+          <p class="font-bold text-primary">Kayıt hediyesi: +1 mühür</p>
+          <p>Yeni üye olarak kayıt olunca kartına 1 mühür hediye eklenir.{% if entry == 'kayit' %} Bu QR yalnızca uygulamayı açar ve kayıt içindir; satın alma mührü kasadaki “Mühür” QR'ından alınır.{% endif %}</p>
         </div>
       </div>
 
@@ -167,7 +167,7 @@
 
         <button id="login-submit-btn" type="submit" disabled
           class="w-full py-4 px-6 rounded-full emerald-pass-gradient text-on-primary font-label font-semibold text-base shadow-lg shadow-primary/15 hover:opacity-95 active:scale-[0.98] transition-all flex items-center justify-center gap-2 group disabled:opacity-50">
-          <span id="login-submit-text">{% if initial_claim_token %}Kayıt Ol ve Damgamı Al{% else %}Devam Et ve Kartımı Aç{% endif %}</span>
+          <span id="login-submit-text">{% if initial_claim_token %}Kayıt Ol ve Mührümü Al{% else %}Devam Et ve Kartımı Aç{% endif %}</span>
           <span class="material-symbols-outlined text-xl transition-transform group-hover:translate-x-1">arrow_forward</span>
         </button>
       </form>
@@ -261,7 +261,7 @@
           </div>
           <div id="home-stamp-slots" class="stamp-grid grid grid-cols-5 gap-2.5 my-5"></div>
           <div class="flex items-center justify-between pt-2 border-t border-white/10">
-            <p id="home-stamp-status-text" class="text-xs text-on-primary-container font-medium">Damga için kasadaki QR'ı okutun.</p>
+            <p id="home-stamp-status-text" class="text-xs text-on-primary-container font-medium">Mühür için kasadaki QR'ı okutun.</p>
             <button type="button" onclick="switchTab('qrokut');" class="so-flex px-4 py-2 rounded-full bg-secondary-container text-on-secondary-container font-label font-bold text-xs items-center gap-1.5 shadow-sm active:scale-95 transition-transform">
               <span class="material-symbols-outlined text-base">photo_camera</span><span>QR Okut</span>
             </button>
@@ -276,7 +276,7 @@
         <div class="flex items-start justify-between gap-3">
           <div class="space-y-1">
             <p class="font-headline text-base font-semibold text-primary leading-snug">Kampanya bildirimleri almak ister misin?</p>
-            <p class="text-xs text-on-surface-variant leading-snug">Daha önce bildirimleri açarken bu konuda ayrıca sorulmamıştı. İstersen indirim ve fırsat duyurularını (ticari ileti) de gönderelim; istemezsen yalnızca damga ve ödül bildirimleri gelir. İstediğin an Profil › Kampanya Bildirimleri'nden değiştirebilirsin.</p>
+            <p class="text-xs text-on-surface-variant leading-snug">Daha önce bildirimleri açarken bu konuda ayrıca sorulmamıştı. İstersen indirim ve fırsat duyurularını (ticari ileti) de gönderelim; istemezsen yalnızca mühür ve ödül bildirimleri gelir. İstediğin an Profil › Kampanya Bildirimleri'nden değiştirebilirsin.</p>
           </div>
           <button type="button" onclick="answerReconfirm('dismiss')" aria-label="Kapat" class="shrink-0 w-8 h-8 rounded-full text-on-surface-variant inline-flex items-center justify-center"><span class="material-symbols-outlined text-lg">close</span></button>
         </div>
@@ -288,13 +288,13 @@
       </section>
 
       <!-- Zorlamayan bildirim teklifi: ekranı kapatmaz; "Bildirimleri Aç" tarayıcının kendi resmî izin penceresini (Notification.requestPermission) açar.
-           +1 Hediye Damga YALNIZCA izin 'granted' dönerse ve hak daha önce kullanılmadıysa (anında) verilir. -->
+           +1 Hediye Mühür YALNIZCA izin 'granted' dönerse ve hak daha önce kullanılmadıysa (anında) verilir. -->
       <section id="home-notif-offer" class="hidden rounded-3xl bg-secondary-container/50 border border-secondary/25 px-4 py-4 space-y-3">
         <div class="flex items-start gap-3">
           <span class="text-2xl leading-none" aria-hidden="true">🔔</span>
           <div class="space-y-1">
-            <p class="font-headline text-base font-semibold text-primary leading-snug">Bildirimleri aç, +1 Hediye Damga kazan</p>
-            <p class="text-xs text-on-surface-variant leading-snug">Damga ve ödül durumunda haberin olsun. İzin verdiğin an hesabına <strong>+1 Hediye Damga</strong> eklenir; bu hediye kampanya bildirimi onayına bağlı değildir.</p>
+            <p class="font-headline text-base font-semibold text-primary leading-snug">Bildirimleri aç, +1 Hediye Mühür kazan</p>
+            <p class="text-xs text-on-surface-variant leading-snug">Mühür ve ödül durumunda haberin olsun. İzin verdiğin an hesabına <strong>+1 Hediye Mühür</strong> eklenir; bu hediye kampanya bildirimi onayına bağlı değildir.</p>
           </div>
         </div>
         <div class="flex gap-2">
@@ -344,7 +344,7 @@
           <span class="font-label text-xs uppercase tracking-[0.15em] text-secondary font-semibold block mb-1">DİJİTAL SADAKAT KARTI</span>
           <div class="flex items-baseline justify-between">
             <h2 class="font-headline text-3xl text-primary font-normal leading-tight">Kahve <span class="italic font-serif-editorial">Mühürleriniz</span></h2>
-            <span class="text-xs font-semibold text-on-surface-variant">Günlük Limit: <strong id="card-daily-limit">2</strong> damga</span>
+            <span class="text-xs font-semibold text-on-surface-variant">Günlük Limit: <strong id="card-daily-limit">2</strong> mühür</span>
           </div>
         </section>
 
@@ -356,14 +356,14 @@
               <h3 class="font-headline text-2xl text-white" id="card-reward-name">{{ reward_name }}</h3>
             </div>
             <div class="bg-white/15 backdrop-blur-md px-4 py-1.5 rounded-full border border-white/15">
-              <span id="card-stamp-fraction" class="font-label text-sm font-bold text-secondary-container">0 / {{ stamp_target }} Damga</span>
+              <span id="card-stamp-fraction" class="font-label text-sm font-bold text-secondary-container">0 / {{ stamp_target }} Mühür</span>
             </div>
           </div>
           <div id="card-stamp-grid" class="stamp-grid grid grid-cols-5 gap-3 mb-6"></div>
           <div class="relative z-10 flex items-center justify-between pt-4 border-t border-white/15">
             <div class="flex items-center gap-2">
               <span class="material-symbols-outlined text-secondary-container text-xl material-symbols-filled">stars</span>
-              <p id="card-remaining-text" class="font-body text-xs text-on-primary-container">Ücretsiz kahvenize <strong class="text-white">5 damga</strong> kaldı.</p>
+              <p id="card-remaining-text" class="font-body text-xs text-on-primary-container">Ücretsiz kahvenize <strong class="text-white">5 mühür</strong> kaldı.</p>
             </div>
             <span id="card-usable-badge" class="px-3 py-1 rounded-full bg-tertiary-container text-tertiary font-bold text-xs">0 Ödül Hazır</span>
           </div>
@@ -387,8 +387,8 @@
           <div class="flex items-center gap-3">
             <div class="w-12 h-12 cafe-arch emerald-pass-gradient text-white flex items-center justify-center shadow-md"><span class="material-symbols-outlined text-2xl">qr_code_scanner</span></div>
             <div>
-              <h3 class="font-headline text-xl font-semibold text-primary">📷 QR Okut &amp; Damga Kazan</h3>
-              <p class="text-xs text-on-surface-variant">Kasadaki QR kodu okut, damgan anında eklensin.</p>
+              <h3 class="font-headline text-xl font-semibold text-primary">📷 QR Okut &amp; Mühür Kazan</h3>
+              <p class="text-xs text-on-surface-variant">Kasadaki QR kodu okut, mührün anında eklensin.</p>
             </div>
           </div>
           <button type="button" onclick="switchTab('qrokut');" class="w-full py-4 px-6 rounded-full emerald-pass-gradient text-on-primary font-label font-semibold text-sm shadow-lg shadow-primary/15 flex items-center justify-center gap-2.5 active:scale-[0.98] transition-all">
@@ -396,8 +396,8 @@
           </button>
         </section>
         <section class="bo-block bg-surface-low rounded-3xl p-5 border border-outline-variant/25 text-xs text-on-surface-variant leading-relaxed">
-          <p class="font-bold text-primary mb-1">Damga nasıl kazanılır?</p>
-          <p>Ödeme sonrası kasadaki QR'ı telefonunun kamerasıyla okut ya da NFC etiketine dokun; damgan otomatik eklenir. Günde en fazla <span class="daily-limit-txt">2</span> damga.</p>
+          <p class="font-bold text-primary mb-1">Mühür nasıl kazanılır?</p>
+          <p>Ödeme sonrası kasadaki QR'ı telefonunun kamerasıyla okut ya da NFC etiketine dokun; mührün otomatik eklenir. Günde en fazla <span class="daily-limit-txt">2</span> mühür.</p>
         </section>
       </div>
     </main>
@@ -410,7 +410,7 @@
           <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-primary"><span class="w-2 h-2 rounded-full bg-secondary animate-ping"></span>Canlı Kamera</span>
         </div>
         <h2 class="font-headline text-3xl text-primary font-normal leading-tight">Kasadaki <span class="italic font-serif-editorial">QR Kodu</span> Okutun</h2>
-        <p class="text-xs text-on-surface-variant mt-1 leading-relaxed">Kasadaki QR kodu kameranıza doğrultun. Damganız anında hesabınıza işlenir.</p>
+        <p class="text-xs text-on-surface-variant mt-1 leading-relaxed">Kasadaki QR kodu kameranıza doğrultun. Mührünüz anında hesabınıza işlenir.</p>
       </section>
       <section class="relative overflow-hidden rounded-3xl bg-neutral-900 border-2 border-primary/30 shadow-2xl p-3 text-center">
         <div id="dedicated-qr-reader" class="w-full min-h-[300px] rounded-2xl overflow-hidden bg-black flex items-center justify-center relative">
@@ -435,8 +435,8 @@
       <section class="bg-surface-low rounded-3xl p-5 border border-outline-variant/25 text-xs text-on-surface-variant space-y-2">
         <p class="font-bold text-primary flex items-center gap-1.5"><span class="material-symbols-outlined text-base">info</span><span>Nasıl Kullanılır?</span></p>
         <p>1. Ödeme sonrası kasadaki <strong>QR kodu</strong> kamera çerçevesine tutun.</p>
-        <p>2. Kod otomatik okunur ve <strong>+1 Damganız</strong> eklenir.</p>
-        <p>3. Günlük en fazla <strong class="daily-limit-txt">2</strong> damga kazanabilirsiniz.</p>
+        <p>2. Kod otomatik okunur ve <strong>+1 Mührünüz</strong> eklenir.</p>
+        <p>3. Günlük en fazla <strong class="daily-limit-txt">2</strong> mühür kazanabilirsiniz.</p>
       </section>
     </main>
 
@@ -498,7 +498,7 @@
 
         <!-- Bildirim durumu (ADR-23): tek doğru tarayıcının gerçek izni (Notification.permission). 'granted' ise her zaman
              "Bildirimler Açık" + tıklanamaz "✅ Açık" rozeti; kapalıysa "Bildirimleri Aç" tarayıcının kendi izin penceresini
-             açar, izin verilirse (hak kullanılmadıysa) +1 hediye damga eklenir. Kapatma / abonelikten çıkma düğmesi YOK. -->
+             açar, izin verilirse (hak kullanılmadıysa) +1 hediye mühür eklenir. Kapatma / abonelikten çıkma düğmesi YOK. -->
         <div id="inAppNotificationBanner" class="notif-status-box">
           <div class="notif-status-left">
             <span id="notifStatusIcon" class="notif-status-icon" aria-hidden="true">🔕</span>
@@ -511,7 +511,7 @@
         </div>
 
         <section class="bg-surface-low rounded-3xl p-4 border border-outline-variant/25 divide-y divide-outline-variant/20">
-          <!-- Kampanya (ticari ileti) onayı: yasal ret hakkı (ETK m.8). Yalnızca kampanya bildirimlerini yönetir; damga/ödül
+          <!-- Kampanya (ticari ileti) onayı: yasal ret hakkı (ETK m.8). Yalnızca kampanya bildirimlerini yönetir; mühür/ödül
                bildirimleri tarayıcı iznine bağlıdır. Tarayıcı/telefon ayarına yönlendirme yok. -->
           <label class="py-3.5 px-2 flex items-center justify-between gap-3 cursor-pointer">
             <div class="flex items-center gap-3 min-w-0">
@@ -541,7 +541,7 @@
               <span class="material-symbols-outlined text-primary">receipt_long</span>
               <div>
                 <p class="text-sm font-semibold text-on-surface">Sadakat Programı Koşulları</p>
-                <p class="text-xs text-on-surface-variant">Damga, ödül ve programın işleyişi</p>
+                <p class="text-xs text-on-surface-variant">Mühür, ödül ve programın işleyişi</p>
               </div>
             </div>
             <span class="material-symbols-outlined text-outline">chevron_right</span>
@@ -618,7 +618,7 @@
               <li><strong>iPhone · Safari:</strong> Alttaki <strong>Paylaş</strong> (□↑) → <strong>Ana Ekrana Ekle</strong> → <strong>Ekle</strong>.</li>
               <li><strong>Samsung Internet:</strong> ≡ menü → <strong>Sayfayı ekle</strong> → <strong>Ana ekran</strong>.</li>
               <li>Menüde bu seçenek yoksa sayfa bir uygulamanın içinde açılmıştır (Instagram, QR okuyucu…): <strong>Tarayıcıda Aç</strong> ve tekrar dene.</li>
-              <li>Yüklemek zorunda değilsin: damgaların telefon numarana bağlıdır, kartını tarayıcıdan da görebilirsin.</li>
+              <li>Yüklemek zorunda değilsin: mühürlerin telefon numarana bağlıdır, kartını tarayıcıdan da görebilirsin.</li>
             </ol>
           </details>
           <details id="help-warn" class="py-3">
@@ -631,7 +631,7 @@
           </details>
           <details class="py-3">
             <summary class="text-sm font-semibold text-on-surface cursor-pointer">🙋 Hâlâ çözülmedi</summary>
-            <p class="text-xs text-on-surface mt-1">Kasada personele telefon numaranı söylemen yeterli: damganı panelden elle ekleyebilirler. Uygulama ya da bildirim olmadan da damga ve ödül hakkın kaybolmaz.</p>
+            <p class="text-xs text-on-surface mt-1">Kasada personele telefon numaranı söylemen yeterli: mührünü panelden elle ekleyebilirler. Uygulama ya da bildirim olmadan da mühür ve ödül hakkın kaybolmaz.</p>
           </details>
         </div>
       </section>
@@ -763,9 +763,9 @@
     const INITIAL_STAFF_TOKEN = {{ (initial_staff_token or '') | tojson }};
     const INITIAL_TAB = {{ (initial_tab or 'home') | tojson }};
     const GUEST_MODE = {{ "true" if guest_mode else "false" }};
-    const ENTRY = {{ (entry or '') | tojson }};   // 'stale' (eski / geçersiz Damga QR adresi, ADR-41) | 'scan' (Damga QR'ı /m/{gizli kod}, sabit QR / NFC) | 'stamp' (kasa ekranı canlı kodu) | 'nfc' (NTAG 424 DNA) | 'register' (Damga QR'ı şu an yalnızca kayıt) | 'kayit' (Kayıt / Uygulama QR'ı /m/kayit: damga vermez, ADR-35)
-    // ADR-31: sayfanın nasıl açıldığı (yeni sekme / yenileme / geri tuşu / açık sekme, yüklü uygulama mı) damga isteğiyle
-    // gider. Yalnızca müdürün işlem kayıtlarındaki "olası kötüye kullanım" notu içindir; damga kararını değiştirmez.
+    const ENTRY = {{ (entry or '') | tojson }};   // 'stale' (eski / geçersiz Mühür QR adresi, ADR-41) | 'scan' (Mühür QR'ı /m/{gizli kod}, sabit QR / NFC) | 'stamp' (kasa ekranı canlı kodu) | 'nfc' (NTAG 424 DNA) | 'register' (Mühür QR'ı şu an yalnızca kayıt) | 'kayit' (Kayıt / Uygulama QR'ı /m/kayit: mühür vermez, ADR-35)
+    // ADR-31: sayfanın nasıl açıldığı (yeni sekme / yenileme / geri tuşu / açık sekme, yüklü uygulama mı) mühür isteğiyle
+    // gider. Yalnızca müdürün işlem kayıtlarındaki "olası kötüye kullanım" notu içindir; mühür kararını değiştirmez.
     const CLAIM_CLIENT = (function () {
       try {
         const navEntry = performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
@@ -776,11 +776,11 @@
       } catch (e) { return {}; }
     })();
     function claimClient(via) { return Object.assign({}, CLAIM_CLIENT, { via: via || "page" }); }
-    // ADR-35: iki ayrı QR. Kayıt / Uygulama QR'ı (/m/kayit) sistemi açar ve damga vermez; Damga QR'ı (/m/qr) kasadadır.
-    const KAYIT_QR_TEXT = "Bu QR uygulamayı açar ve kayıt içindir; damga vermez. Damga için kasadaki “Damga” QR'ını okut ya da NFC etiketine dokundur.";
-    const STALE_QR_TEXT = "Bu QR kodu artık kullanılmıyor. Damga için kasadaki güncel QR'ı okut.";
-    const STATIC_QR_REGISTER_TEXT ="Kasadaki bu QR şu an yalnızca kayıt ve uygulama içindir; damga vermez. Damga için telefonunu kasadaki NFC etiketine dokundur ya da kasadaki ekranda görünen QR'ı okut.";
-    const WELCOME_GIFT_TEXT = "Hoş geldin! Kayıt hediyesi olarak +1 damga kartına eklendi 🎁";
+    // ADR-35: iki ayrı QR. Kayıt / Uygulama QR'ı (/m/kayit) sistemi açar ve mühür vermez; Mühür QR'ı (/m/qr) kasadadır.
+    const KAYIT_QR_TEXT = "Bu QR uygulamayı açar ve kayıt içindir; mühür vermez. Mühür için kasadaki “Mühür” QR'ını okut ya da NFC etiketine dokundur.";
+    const STALE_QR_TEXT = "Bu QR kodu artık kullanılmıyor. Mühür için kasadaki güncel QR'ı okut.";
+    const STATIC_QR_REGISTER_TEXT ="Kasadaki bu QR şu an yalnızca kayıt ve uygulama içindir; mühür vermez. Mühür için telefonunu kasadaki NFC etiketine dokundur ya da kasadaki ekranda görünen QR'ı okut.";
+    const WELCOME_GIFT_TEXT = "Hoş geldin! Kayıt hediyesi olarak +1 mühür kartına eklendi 🎁";
     const KVKK_TEXT = {{ (kvkk_text or "") | tojson }};
     const MARKETING_TEXT = {{ (marketing_consent_text or "") | tojson }};
     const TERMS_TEXT = {{ (program_terms_text or "") | tojson }};
@@ -802,7 +802,7 @@
       pendingClaimToken: INITIAL_CLAIM_TOKEN || null,
       pushServiceEnabled: null, // sunucuda VAPID anahtarı var mı
       vapidKey: null,
-      notifClaiming: false,     // hediye damga isteği sürüyor (çift istek olmasın)
+      notifClaiming: false,     // hediye mühür isteği sürüyor (çift istek olmasın)
       dedicatedScanner: null,
       dedicatedRunning: false,
       // Evrensel API denetimi (Chrome/Edge/Firefox/Safari): hiçbir API kontrolsüz çağrılmaz; güvenli bağlam şart
@@ -927,7 +927,7 @@
       window.scrollTo(0, 0);
     }
 
-    // ---------- Damga slotları ----------
+    // ---------- Mühür slotları ----------
     function renderStampSlots(currentStamps, targetStamps, animateLast = false) {
       const target = Math.max(1, targetStamps || 5);
       const count = Math.max(0, currentStamps || 0);
@@ -936,7 +936,7 @@
         const anim = (animateLast && i === count) ? "animate-stamp-pop" : "";
         if (i <= count) {
           homeHtml += `<div class="h-14 cafe-arch bg-secondary-container text-primary flex flex-col items-center justify-center shadow-inner ${anim}"><span class="material-symbols-outlined text-xl material-symbols-filled">local_cafe</span><span class="text-[9px] font-bold uppercase tracking-tighter mt-0.5">${i}</span></div>`;
-          cardHtml += `<div class="aspect-[3/4] cafe-arch bg-secondary-container text-primary flex flex-col items-center justify-center p-2 shadow-md ${anim}"><span class="material-symbols-outlined text-2xl material-symbols-filled">local_cafe</span><span class="font-label text-[9px] font-bold uppercase tracking-tighter mt-1">DAMGA ${i}</span></div>`;
+          cardHtml += `<div class="aspect-[3/4] cafe-arch bg-secondary-container text-primary flex flex-col items-center justify-center p-2 shadow-md ${anim}"><span class="material-symbols-outlined text-2xl material-symbols-filled">local_cafe</span><span class="font-label text-[9px] font-bold uppercase tracking-tighter mt-1">MÜHÜR ${i}</span></div>`;
         } else if (i === target) {
           homeHtml += `<div class="h-14 cafe-arch bg-tertiary-container/25 border border-dashed border-tertiary-container/60 text-tertiary-container flex flex-col items-center justify-center"><span class="material-symbols-outlined text-lg material-symbols-filled">redeem</span><span class="text-[9px] font-bold uppercase tracking-tighter mt-0.5">ÖDÜL</span></div>`;
           cardHtml += `<div class="aspect-[3/4] cafe-arch bg-tertiary-container/20 border-2 border-dashed border-tertiary-container/50 text-tertiary-container flex flex-col items-center justify-center p-2"><span class="material-symbols-outlined text-2xl material-symbols-filled">redeem</span><span class="font-label text-[9px] font-bold uppercase tracking-tighter mt-1">HEDİYE</span></div>`;
@@ -968,11 +968,11 @@
       allC.innerHTML = list.map(card).join("");
     }
 
-    // ---------- Ödüllü kampanya (ör. Google'da yorum): katıl → görevi yap → "Yaptım" → doğrulama → damga (ADR-26) ----------
-    // Damga YALNIZCA kasiyer/müdür doğruladıktan sonra eklenir; "Yaptım" demek tek başına damga vermez.
+    // ---------- Ödüllü kampanya (ör. Google'da yorum): katıl → görevi yap → "Yaptım" → doğrulama → mühür (ADR-26) ----------
+    // Mühür YALNIZCA kasiyer/müdür doğruladıktan sonra eklenir; "Yaptım" demek tek başına mühür vermez.
     function rewardTaskHtml(c) {
       const n = Number(c.reward_stamps || 1);
-      const head = `<div class="flex items-center justify-between gap-2"><span class="text-xs font-bold text-primary">🎁 Ödül: +${n} Damga</span>`;
+      const head = `<div class="flex items-center justify-between gap-2"><span class="text-xs font-bold text-primary">🎁 Ödül: +${n} Mühür</span>`;
       const box = (inner, chip) => `<div class="mt-4 rounded-2xl bg-white/60 border border-outline-variant/30 p-4 space-y-3">${head}${chip || ""}</div>${inner}</div>`;
       const chip = (cls, t) => `<span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${cls}">${t}</span>`;
       if (!(appState.identified && appState.customer)) {
@@ -986,12 +986,12 @@
       const proofForm = (btnText) => `<div class="space-y-2"><label class="block text-xs font-semibold text-on-surface-variant">Görevi yaptıysan, yorumda görünen adını yaz (doğrulama için):</label>` +
         `<input name="proof" type="text" maxlength="60" autocomplete="name" placeholder="Örn: Ayşe K." value="${esc(c.my_proof_name || "")}" class="w-full rounded-2xl bg-white border border-outline-variant/40 px-4 py-3 text-sm font-semibold text-on-surface focus:ring-2 focus:ring-primary/30 focus:border-primary" />` +
         `<button type="button" onclick="campaignSubmit(this, ${Number(c.id)})" class="w-full py-3 rounded-full bg-secondary-container text-on-secondary-container font-label font-semibold text-sm">${btnText}</button>` +
-        `<p class="text-[11px] text-on-surface-variant leading-snug">Ad yalnızca yorumunu bulmak için kullanılır. Kontrol edildikten sonra damgan kartına eklenir.</p></div>`;
+        `<p class="text-[11px] text-on-surface-variant leading-snug">Ad yalnızca yorumunu bulmak için kullanılır. Kontrol edildikten sonra mührün kartına eklenir.</p></div>`;
       if (st === "approved") {
-        return box(`<p class="text-sm font-semibold text-primary">✅ Tamamlandı — +${n} damga kartına eklendi. Teşekkürler!</p>`, chip("bg-secondary-container text-on-secondary-container", "Onaylandı"));
+        return box(`<p class="text-sm font-semibold text-primary">✅ Tamamlandı — +${n} mühür kartına eklendi. Teşekkürler!</p>`, chip("bg-secondary-container text-on-secondary-container", "Onaylandı"));
       }
       if (st === "pending") {
-        return box(`<p class="text-sm text-on-surface">⏳ Doğrulama bekleniyor. Kontrol edildikten sonra +${n} damga kartına eklenecek.</p>` +
+        return box(`<p class="text-sm text-on-surface">⏳ Doğrulama bekleniyor. Kontrol edildikten sonra +${n} mühür kartına eklenecek.</p>` +
           (c.my_proof_name ? `<p class="text-xs text-on-surface-variant">Gönderilen ad: <strong>${esc(c.my_proof_name)}</strong></p>` : "") +
           `<p class="text-[11px] text-on-surface-variant">Kasada beklemek istemezsen yorumunu personele göstermen yeterli.</p>`,
           chip("bg-tertiary-container text-tertiary", "Doğrulama bekliyor"));
@@ -1004,7 +1004,7 @@
         return box(go + proofForm("Yaptım, Onaya Gönder"), chip("bg-secondary-container text-on-secondary-container", "Katıldın"));
       }
       return box((go || `<button type="button" onclick="campaignJoin(${Number(c.id)})" class="w-full py-3 rounded-full emerald-pass-gradient text-white font-label font-semibold text-sm">Kampanyaya Katıl</button>`) +
-        `<p class="text-[11px] text-on-surface-variant leading-snug">Görevi yaptıktan sonra buraya dönüp onaya gönder; doğrulanınca damgan eklenir.</p>`);
+        `<p class="text-[11px] text-on-surface-variant leading-snug">Görevi yaptıktan sonra buraya dönüp onaya gönder; doğrulanınca mührün eklenir.</p>`);
     }
 
     function setCampaignState(id, res) {
@@ -1119,11 +1119,11 @@
 
       document.getElementById("home-reward-count").textContent = usable;
       document.getElementById("home-stamp-counter").textContent = `${cur} / ${target}`;
-      document.getElementById("home-stamp-status-text").textContent = usable > 0 ? `🎉 ${usable} adet kullanılabilir ödül kahveniz hazır!` : `Ücretsiz kahvenize ${remaining} damga kaldı.`;
+      document.getElementById("home-stamp-status-text").textContent = usable > 0 ? `🎉 ${usable} adet kullanılabilir ödül kahveniz hazır!` : `Ücretsiz kahvenize ${remaining} mühür kaldı.`;
 
-      document.getElementById("card-stamp-fraction").textContent = `${cur} / ${target} Damga`;
+      document.getElementById("card-stamp-fraction").textContent = `${cur} / ${target} Mühür`;
       document.getElementById("card-remaining-text").innerHTML = remaining > 0
-        ? `Ücretsiz kahvenize <strong class="text-white">${remaining} damga</strong> kaldı.`
+        ? `Ücretsiz kahvenize <strong class="text-white">${remaining} mühür</strong> kaldı.`
         : `<strong class="text-secondary-container">Tebrikler! Ödülünüz hazır.</strong>`;
       document.getElementById("card-usable-badge").textContent = `${usable} Ödül Hazır`;
       document.getElementById("card-daily-limit").textContent = customer.daily_limit || appState.dailyLimit || 2;
@@ -1158,8 +1158,8 @@
       const pending = !!appState.pendingClaimToken;
       document.getElementById("auth-pending-claim-box").classList.toggle("hidden", !pending);
       const giftNote = document.getElementById("auth-gift-note");
-      if (giftNote) giftNote.classList.toggle("hidden", pending);   // damga bekleyen okutuşta ayrı kutu gösterilir
-      document.getElementById("login-submit-text").textContent = pending ? "Kayıt Ol ve Damgamı Al" : "Devam Et ve Kartımı Aç";
+      if (giftNote) giftNote.classList.toggle("hidden", pending);   // mühür bekleyen okutuşta ayrı kutu gösterilir
+      document.getElementById("login-submit-text").textContent = pending ? "Kayıt Ol ve Mührümü Al" : "Devam Et ve Kartımı Aç";
       updateLoginBtn();
       window.scrollTo(0, 0);
     }
@@ -1434,7 +1434,7 @@
           const claimRes = await postWithOtp("/api/claim",
             Object.assign({ claim_token: appState.pendingClaimToken, phone: phone, device_token: getStoredToken(), client: claimClient(appState.pendingClaimVia) }, consent)
           );
-          if (claimRes === null) return;   // SMS doğrulamasından vazgeçildi: cihaz bağlanmadı, damga işlenmedi
+          if (claimRes === null) return;   // SMS doğrulamasından vazgeçildi: cihaz bağlanmadı, mühür işlenmedi
           if (String(claimRes.status || "").indexOf("otp_") === 0) {
             errEl.textContent = claimRes.message || "Doğrulama kodu gönderilemedi.";
             errEl.classList.remove("hidden");
@@ -1446,7 +1446,7 @@
             clearClaimFromUrl();
             await loadHomeData(true);
             switchTab("kartim");
-            showToast(claimRes.message || "Hoş geldiniz! Damganız işlendi.", (claimRes.status === "success" || claimRes.welcome_gift) ? "success" : "warning");
+            showToast(claimRes.message || "Hoş geldiniz! Mührünüz işlendi.", (claimRes.status === "success" || claimRes.welcome_gift) ? "success" : "warning");
             afterLogin();
             return;
           }
@@ -1455,7 +1455,7 @@
             errEl.classList.remove("hidden");
             return;
           }
-          // Damga kodu artık geçerli değil (süresi doldu / kullanıldı / başka telefonda): kayıt yine yapılır, damga için
+          // Mühür kodu artık geçerli değil (süresi doldu / kullanıldı / başka telefonda): kayıt yine yapılır, mühür için
           // kasadaki güncel QR okutulur (ADR-28)
           appState.pendingClaimToken = null;
           clearClaimFromUrl();
@@ -1470,7 +1470,7 @@
           return;
         }
         if (res.device_token) saveStoredToken(res.device_token);
-        // ADR-35: yeni kayıt +1 hediye damga alır (kart güncellenir + bildirim); hediye kilitliyse sebebi söylenir
+        // ADR-35: yeni kayıt +1 hediye mühür alır (kart güncellenir + bildirim); hediye kilitliyse sebebi söylenir
         await loadHomeData(!!res.welcome_gift);
         switchTab(GUEST_MODE ? "home" : appState.currentTab === "qrokut" ? "qrokut" : "home");
         if (res.welcome_gift) showToast(res.welcome_message || WELCOME_GIFT_TEXT, "success");
@@ -1487,7 +1487,7 @@
     }
 
     // Giriş sonrası: bildirim izni kayıt ekranında İSTENMEZ (site içindeki "Bildirimleri Aç" ile istenir). Bu tarayıcıda
-    // izin zaten verilmişse hediye damga (hak kullanılmadıysa) ve Web Push aboneliği sessizce kurulur.
+    // izin zaten verilmişse hediye mühür (hak kullanılmadıysa) ve Web Push aboneliği sessizce kurulur.
     function afterLogin() {
       if (isStandalone()) claimInstallBonus();
       updatePushUI();
@@ -1506,13 +1506,13 @@
         switchTab("home");
         const target = document.getElementById("home-notif-offer") || document.getElementById("home-engage-card");
         if (target) setTimeout(() => target.scrollIntoView({ behavior: "smooth", block: "center" }), 150);
-        showToast("Son adım: 🔔 Bildirimleri Aç'a dokun" + (notifGiftOn() ? ", +1 hediye damga kazan." : "."));
+        showToast("Son adım: 🔔 Bildirimleri Aç'a dokun" + (notifGiftOn() ? ", +1 hediye mühür kazan." : "."));
       } catch (e) {}
     }
 
-    // ---------- Damga: her okutuş tek kullanımlık bir açılış (ADR-28, ADR-29) ----------
-    // Sayfaya gömülü açılış kodu ya da okunan metin / bağlantı olduğu gibi sunucuya gider. Aynı kod ikinci kez damga
-    // vermez (yenileme, geri dönme, paylaşma); sabit QR'ı yeniden açmak "aynı ziyarette tek damga" beklemesine takılır.
+    // ---------- Mühür: her okutuş tek kullanımlık bir açılış (ADR-28, ADR-29) ----------
+    // Sayfaya gömülü açılış kodu ya da okunan metin / bağlantı olduğu gibi sunucuya gider. Aynı kod ikinci kez mühür
+    // vermez (yenileme, geri dönme, paylaşma); sabit QR'ı yeniden açmak "aynı ziyarette tek mühür" beklemesine takılır.
     async function submitClaimToken(rawTokenOrUrl, via) {
       const raw = String(rawTokenOrUrl || "").trim();
       if (!raw) return;
@@ -1526,10 +1526,10 @@
       if (res.device_token || res.new_device_token) saveStoredToken(res.device_token || res.new_device_token);
 
       if (res.status === "need_phone" || res.status === "need_auth") {
-        appState.pendingClaimToken = raw;   // kod bu telefona ayrıldı: numara girilince damga eklenir
+        appState.pendingClaimToken = raw;   // kod bu telefona ayrıldı: numara girilince mühür eklenir
         appState.pendingClaimVia = via || "page";
         showAuthScreen();
-        showToast(res.message || "Damganı kaydetmek için telefon numaranı gir.", "warning");
+        showToast(res.message || "Mührünü kaydetmek için telefon numaranı gir.", "warning");
         return;
       }
       appState.pendingClaimToken = null;
@@ -1537,14 +1537,14 @@
       if (res.status === "success") {
         await loadHomeData(true);
         switchTab("kartim");
-        showToast(res.message || "🎉 +1 Damga kartınıza eklendi!", "success");
+        showToast(res.message || "🎉 +1 Mühür kartınıza eklendi!", "success");
       } else if (["limit_reached", "daily_limit", "interval_limit", "registration_qr", "registered"].includes(res.status)) {
-        // registration_qr / registered (ADR-30, ADR-35): damga vermeyen QR — kayıt + uygulama (+ kayıt hediyesi); damga Damga QR'ıyla
+        // registration_qr / registered (ADR-30, ADR-35): mühür vermeyen QR — kayıt + uygulama (+ kayıt hediyesi); mühür Mühür QR'ıyla
         await loadHomeData(!!res.welcome_gift);
         switchTab("kartim");
         showToast(res.message, res.welcome_gift ? "success" : "warning");
       } else {
-        // code_used / code_expired / code_held / code_invalid / nfc_invalid / nfc_unavailable / error: damga yok
+        // code_used / code_expired / code_held / code_invalid / nfc_invalid / nfc_unavailable / error: mühür yok
         await loadHomeData(false);
         showToast(res.message || "QR kod okutulamadı.", "error");
       }
@@ -1582,7 +1582,7 @@
           { fps: 12, qrbox: { width: 240, height: 240 } },
           async (decodedText) => {
             await stopDedicatedQrScanner();
-            showToast("QR Kod okundu, damganız işleniyor...", "success");
+            showToast("QR Kod okundu, mührünüz işleniyor...", "success");
             await submitClaimToken(decodedText, "scanner");
           },
           () => {}
@@ -1682,7 +1682,7 @@
       const m = document.getElementById("ios-guide-modal");
       if (m) { m.classList.add("hidden"); m.classList.remove("flex"); }
     }
-    // ADR-38: hediye damgalar panelden kapatılabilir; kapalıyken "+1 hediye damga" vaadi gösterilmez ve istenmez.
+    // ADR-38: hediye mühürler panelden kapatılabilir; kapalıyken "+1 hediye mühür" vaadi gösterilmez ve istenmez.
     function installGiftOn() {
       const c = appState.customer;
       return !!c && c.bonus_install_enabled !== false && !c.pwa_bonus_claimed;
@@ -1692,7 +1692,7 @@
       return !!c && c.bonus_notif_enabled !== false && !c.notif_bonus_claimed;
     }
     function installGiftText() {
-      return installGiftOn() ? " Ekleyince +1 hediye damga kazanırsın." : "";
+      return installGiftOn() ? " Ekleyince +1 hediye mühür kazanırsın." : "";
     }
 
     // iPhone/iPad: Apple ana ekrana eklemeyi yalnızca Paylaş menüsünden yaptırır (otomatik pencere yok); adımlar tarayıcıya göre.
@@ -1812,7 +1812,7 @@
       }).then((choice) => {
         if (choice && choice.outcome === "accepted") {
           appState.justInstalled = true; updateEngageCard();
-          claimInstallBonus();   // kurulum kabul edildi: tek seferlik indirme damgası (sunucu tekrarı engeller)
+          claimInstallBonus();   // kurulum kabul edildi: tek seferlik indirme mührü (sunucu tekrarı engeller)
         }
       }).catch(() => {
         if (!window.deferredPwaPrompt) window.deferredPwaPrompt = ev;
@@ -1871,7 +1871,7 @@
       if (forceOpen === true) box.classList.remove("hidden"); else box.classList.toggle("hidden");
     }
 
-    // Uygulama ana ekrandan açıldığında (veya kurulum kabul edildiğinde) otomatik: tek seferlik indirme damgası.
+    // Uygulama ana ekrandan açıldığında (veya kurulum kabul edildiğinde) otomatik: tek seferlik indirme mührü.
     // Sunucu tekrarı engeller (pwa_bonus_claimed; yeniden kayıtta taşınır). Kullanıcı başlatımlı "Yükledim" düğmesi yok.
     async function claimInstallBonus() {
       if (!appState.identified) return;
@@ -1882,9 +1882,9 @@
         if (res.status === "success") {
           if (appState.customer) appState.customer.pwa_bonus_claimed = 1;
           await loadHomeData(true);
-          showToast(res.message || "Tebrikler! +1 Ücretsiz Damga eklendi! 🎉", "success");
+          showToast(res.message || "Tebrikler! +1 Ücretsiz Mühür eklendi! 🎉", "success");
         } else if (res.status === "pending" && appState.customer) {
-          // ADR-39: hediye ilk kasa damgasıyla birlikte eklenecek
+          // ADR-39: hediye ilk kasa mührüyle birlikte eklenecek
           appState.customer.pwa_bonus_claimed = 1;
           await loadHomeData(false);
           showToast(res.message, "success");
@@ -1919,7 +1919,7 @@
     // ---------- Bildirim motoru (ADR-23): tek doğru TARAYICININ GERÇEK İZNİ (Notification.permission) ----------
     // 'granted' → her yerde "🔔 Bildirimler Açık" (yeşil, tıklanamaz rozet). Kapatma / abonelikten çıkma işlevi YOK.
     // Kapalıysa "Bildirimleri Aç" tarayıcının kendi izin penceresini DOKUNUŞ ANINDA açar; izin verilirse (hak
-    // kullanılmadıysa) ANINDA +1 hediye damga, ardından Web Push aboneliği arka planda kurulur. İzin verilmezse damga yok;
+    // kullanılmadıysa) ANINDA +1 hediye mühür, ardından Web Push aboneliği arka planda kurulur. İzin verilmezse mühür yok;
     // rehber veya tarayıcı/telefon ayarı yönlendirmesi yok.
     function isNotificationReallyEnabled() { return notifPermission() === "granted"; }
 
@@ -1956,7 +1956,7 @@
     }
 
     // Kullanıcı hareketi OLMADAN (açılış, giriş sonrası, uygulama öne gelince, izin değişince): izin 'granted' ise hediye
-    // damga (hak kullanılmadıysa) verilir ve bu cihazın aboneliği onarılır (yoksa, sunucuda pasifse ya da VAPID anahtarı
+    // mühür (hak kullanılmadıysa) verilir ve bu cihazın aboneliği onarılır (yoksa, sunucuda pasifse ya da VAPID anahtarı
     // değiştiyse). ADR-36: hiçbir bildirim yolu (bu eşitleme de, "Bildirimleri Aç" da) kampanya onayı YAZMAZ.
     async function syncPushState() {
       if (!(appState.identified && appState.customer) || !isNotificationReallyEnabled()) return;
@@ -1991,8 +1991,8 @@
       if (title) title.textContent = on ? "Bildirimler Açık" : "Bildirimler Kapalı";
       if (desc) {
         desc.textContent = on
-          ? (c && c.marketing_consent ? "Kampanya, damga ve ödül bildirimleriniz aktif." : "Damga ve ödül bildirimleriniz aktif.")
-          : (notifGiftOn() ? "Bildirimleri açarak +1 hediye damga kazanabilirsin!" : "Bildirimleri açarak anında haberdar ol!");
+          ? (c && c.marketing_consent ? "Kampanya, mühür ve ödül bildirimleriniz aktif." : "Mühür ve ödül bildirimleriniz aktif.")
+          : (notifGiftOn() ? "Bildirimleri açarak +1 hediye mühür kazanabilirsin!" : "Bildirimleri açarak anında haberdar ol!");
       }
       if (btn) {
         btn.textContent = on ? "✅ Açık" : "Bildirimleri Aç";
@@ -2019,7 +2019,7 @@
     }
 
     // Onay yeniden verilebilir ya da geri alınabilir (ETK m.8: ret ücretsiz ve kolay). Yalnızca kampanya bildirimleri etkilenir;
-    // tarayıcı izni ve damga/ödül bildirimleri değişmez. Tarayıcı/telefon ayarına yönlendirme yok.
+    // tarayıcı izni ve mühür/ödül bildirimleri değişmez. Tarayıcı/telefon ayarına yönlendirme yok.
     async function handleCampaignConsentToggle(event) {
       const want = !!(event && event.target && event.target.checked);
       if (!(appState.identified && appState.customer) || appState.consentBusy) { syncCampaignConsentUI(); return; }
@@ -2063,7 +2063,7 @@
         appState.customer.marketing_reconfirm_pending = false;
         appState.customer.marketing_consent = !!res.marketing_consent;
         if (answer === "yes") showToast("Kampanya bildirimleri açıldı. İstediğin an Profil'den kapatabilirsin.");
-        else if (answer === "no") showToast("Tamam, kampanya bildirimi göndermeyeceğiz. Damga ve ödül bildirimleri sürer.", "warning");
+        else if (answer === "no") showToast("Tamam, kampanya bildirimi göndermeyeceğiz. Mühür ve ödül bildirimleri sürer.", "warning");
       } catch (e) {
         showToast("İşlem kaydedilemedi. İnternet bağlantını kontrol edip tekrar dene.", "error");
       } finally {
@@ -2082,7 +2082,7 @@
       updateEngageCard();
     }
 
-    // Ana ekran kartları: (1) zorlamayan hediye damga teklifi (hak kullanılmadıysa), (2) sakin durum kartı (bildirim düğmesi / uygulamayı yükle).
+    // Ana ekran kartları: (1) zorlamayan hediye mühür teklifi (hak kullanılmadıysa), (2) sakin durum kartı (bildirim düğmesi / uygulamayı yükle).
     // Cihaz durumuna bakar (bonus bayrağına değil): uygulamayı silip tarayıcıdan girenlere de görünür. Hiç eksik yoksa kartlar gizlenir.
     function updateEngageCard() {
       const card = document.getElementById("home-engage-card");
@@ -2104,7 +2104,7 @@
     }
 
     // pushManager.subscribe() push servisine ulaşamazsa HİÇ sonuçlanmayabilir (hata da vermez): abonelik denemeleri
-    // süreyle sınırlanır. Hediye damga aboneliği BEKLEMEZ (önce verilir).
+    // süreyle sınırlanır. Hediye mühür aboneliği BEKLEMEZ (önce verilir).
     const PUSH_SUBSCRIBE_TIMEOUT_MS = 12000;
     function withTimeout(promise, ms, fallback) {
       return Promise.race([promise, new Promise(r => setTimeout(() => r(fallback), ms))]);
@@ -2123,7 +2123,7 @@
       return withTimeout(savePushSubscription().catch(() => ({ status: "error" })), PUSH_SUBSCRIBE_TIMEOUT_MS, { status: "timeout" });
     }
 
-    // İzin 'granted' iken tek seferlik +1 hediye damga (sunucu tekrarı engeller) ve damga sayısının anında güncellenmesi.
+    // İzin 'granted' iken tek seferlik +1 hediye mühür (sunucu tekrarı engeller) ve mühür sayısının anında güncellenmesi.
     async function claimNotificationRewardStamp() {
       if (!(appState.identified && appState.customer) || !isNotificationReallyEnabled() || appState.notifClaiming) return { ok: false, bonus: false };
       appState.notifClaiming = true;
@@ -2137,11 +2137,11 @@
           appState.customer.notif_bonus_claimed = 1;
         }
         if (res.bonus_awarded) {
-          await loadHomeData(true);   // kart ve damga sayısı anında güncellenir
-          showToast(res.message || "Teşekkürler! Bildirimleri açtığın için +1 Hediye Damga hesabına eklendi! 🎁");
+          await loadHomeData(true);   // kart ve mühür sayısı anında güncellenir
+          showToast(res.message || "Teşekkürler! Bildirimleri açtığın için +1 Hediye Mühür hesabına eklendi! 🎁");
           showWelcomeNotification();
         } else if (res.bonus_status === "pending") {
-          showToast(res.message);   // ADR-39: hediye ilk kasa damgasıyla birlikte eklenecek
+          showToast(res.message);   // ADR-39: hediye ilk kasa mührüyle birlikte eklenecek
         }
         return { ok: true, bonus: !!res.bonus_awarded };
       } catch (e) {
@@ -2151,13 +2151,13 @@
       }
     }
 
-    // İzin verildiğinde tek seferlik karşılama bildirimi: yalnızca damga mesajı (kapatma metni / "Kapat" düğmesi YOK).
+    // İzin verildiğinde tek seferlik karşılama bildirimi: yalnızca mühür mesajı (kapatma metni / "Kapat" düğmesi YOK).
     async function showWelcomeNotification() {
       if (!isNotificationReallyEnabled()) return;
       const logo = document.getElementById("header-logo");
       const title = "☕ Bildirimler Açıldı!";
       const options = {
-        body: "Tebrikler! Bildirimleri açtığınız için damganız hesabınıza tanımlandı.",
+        body: "Tebrikler! Bildirimleri açtığınız için mührünüz hesabınıza tanımlandı.",
         icon: (logo && logo.src) || (APP_BASE + "static/img/icon-192.png"),
         badge: APP_BASE + "static/img/badge-96.png",
         tag: "notif-welcome",
@@ -2199,8 +2199,8 @@
     }
     function showNotificationNotGranted(perm) {
       if (notifNeedsGuide()) { showNotificationUnavailable(); return; }
-      // İzin verilmedi (Engelle / pencere kapatıldı): damga YOK
-      showToast("Bildirim izni verilmedi; hediye damga eklenmedi.", "warning");
+      // İzin verilmedi (Engelle / pencere kapatıldı): mühür YOK
+      showToast("Bildirim izni verilmedi; hediye mühür eklenmedi.", "warning");
       if (perm === "denied") openHelp("notif");
     }
     const NOTIF_QUIET_HINT = "İzin penceresi görünmediyse adres çubuğundaki 🔔 simgesine dokunup “İzin ver”i seç.";
@@ -2224,7 +2224,7 @@
       updatePushUI();
       if (perm !== "granted") { showNotificationNotGranted(perm); return; }
       const r = await claimNotificationRewardStamp();
-      if (!r.bonus) showToast("🔔 Bildirimler açık! Damga ve ödül durumunda anında haberin olacak.");
+      if (!r.bonus) showToast("🔔 Bildirimler açık! Mühür ve ödül durumunda anında haberin olacak.");
       savePushSubscriptionInBackground().then(updatePushUI);
     }
 
@@ -2246,9 +2246,9 @@
       } catch (e) {}
     }
 
-    // ---------- Site içi anlık bildirim: uygulama ekrandayken yeni damga / ödül / kampanya ----------
+    // ---------- Site içi anlık bildirim: uygulama ekrandayken yeni mühür / ödül / kampanya ----------
     // Uygulama arka plandan öne gelince hemen, ekrandayken 45 sn'de bir sunucu durumu okunur; değişiklik toast ile bildirilir
-    // (yalnızca damga/ödül/kampanya mesajı; kapatma metni yok). Kampanya toast'u yalnızca ticari ileti onayı olana.
+    // (yalnızca mühür/ödül/kampanya mesajı; kapatma metni yok). Kampanya toast'u yalnızca ticari ileti onayı olana.
     const IN_APP_POLL_MS = 45000;
     let inAppPolling = false;
     function campaignKey(c) { return c && c.id != null ? "id:" + c.id : "t:" + ((c && c.title) || ""); }
@@ -2274,7 +2274,7 @@
           renderCampaigns(appState.campaigns);
         }
         if (rewardUp) showToast("🎁 Tebrikler! Hediye kahveniz hazır. Kasada personeli bilgilendirin.");
-        else if (gained > 0) showToast(`☕ +${gained} damga eklendi! (${next.current_stamps} / ${next.stamp_target || appState.stampTarget})`);
+        else if (gained > 0) showToast(`☕ +${gained} mühür eklendi! (${next.current_stamps} / ${next.stamp_target || appState.stampTarget})`);
         else if (fresh.length && next.marketing_consent !== false) showToast("📣 Yeni kampanya: " + (fresh[0].title || "Duyuru"));
       } catch (e) {
         // ağ hatası: bir sonraki turda tekrar denenir
@@ -2304,7 +2304,7 @@
 
     async function handleDeleteMyData() {
       if (!appState.customer) return;
-      if (!window.confirm("Hesabınız, damgalarınız ve ödülleriniz silinecek; telefon numaranız ve adınız kaldırılacaktır. Kötüye kullanımı önlemek için numaranızın ve cihazınızın anahtarlı bir özeti ile onay/güvenlik kayıtları Aydınlatma Metni'nde yazılı şekilde tutulur. Onaylıyor musunuz?")) return;
+      if (!window.confirm("Hesabınız, mühürleriniz ve ödülleriniz silinecek; telefon numaranız ve adınız kaldırılacaktır. Kötüye kullanımı önlemek için numaranızın ve cihazınızın anahtarlı bir özeti ile onay/güvenlik kayıtları Aydınlatma Metni'nde yazılı şekilde tutulur. Onaylıyor musunuz?")) return;
       const phone = appState.customer.phone_e164 || appState.customer.formatted_phone;
       let res;
       try {
@@ -2452,16 +2452,16 @@
       switchTab(startTab);
 
       // Bu okutmanın tek kullanımlık açılışı (sabit QR / NFC → /m/qr, ya da kasa ekranının canlı kodu → /d/{kod}):
-      // kayıtlıysa damga hemen işlenir ve adres /kart/ olur (yenileme / geri dönme / paylaşma yeni damga vermez);
-      // değilse açılış bu telefona ayrılır ve numara girilince damga eklenir (ADR-29).
+      // kayıtlıysa mühür hemen işlenir ve adres /kart/ olur (yenileme / geri dönme / paylaşma yeni mühür vermez);
+      // değilse açılış bu telefona ayrılır ve numara girilince mühür eklenir (ADR-29).
       // NTAG 424 DNA dokunuşunda (ADR-30) gömülü değer imzalı adresin kendisidir ("/n?p=…&c=…"); olduğu gibi gönderilir.
       if (appState.pendingClaimToken) await submitClaimToken(ENTRY === "nfc" ? appState.pendingClaimToken : "/d/" + appState.pendingClaimToken);
       else if (ENTRY === "register") {
-        // ADR-30: basılı QR'ın damgası kapalı — bu QR kayıt + uygulama içindir
+        // ADR-30: basılı QR'ın mührü kapalı — bu QR kayıt + uygulama içindir
         clearClaimFromUrl();
         if (isIdentified) showToast(STATIC_QR_REGISTER_TEXT, "warning");
       } else if (ENTRY === "stale") {
-        // ADR-41: eski / geçersiz Damga QR adresi — damga yok
+        // ADR-41: eski / geçersiz Mühür QR adresi — mühür yok
         clearClaimFromUrl();
         showToast(STALE_QR_TEXT, "warning");
       } else if (ENTRY === "kayit") {
@@ -2474,7 +2474,7 @@
       if (INITIAL_STAFF_TOKEN && isIdentified) await checkStaffRedeemFlow(INITIAL_STAFF_TOKEN);
       await vapidPublicKey().catch(() => null);
       updatePushUI();
-      maybeSyncPushState();          // arka planda: izin 'granted' ise hediye damga (hak varsa) + abonelik onarımı
+      maybeSyncPushState();          // arka planda: izin 'granted' ise hediye mühür (hak varsa) + abonelik onarımı
       watchNotificationPermission();
       try { renderHelp(); } catch (e) {}
       nudgeNotifAfterInstall();
