@@ -30,7 +30,7 @@ STATUS_LABELS = {
     "none": "Katılmadı",
     "joined": "Katıldı (henüz bildirmedi)",
     "pending": "Doğrulama bekliyor",
-    "approved": "Onaylandı (damga verildi)",
+    "approved": "Onaylandı (mühür verildi)",
     "rejected": "Reddedildi",
 }
 MAX_REWARD_STAMPS = 5
@@ -58,9 +58,9 @@ def clean_reward_fields(
     try:
         n = int(reward_stamps or 0)
     except (TypeError, ValueError):
-        return False, {}, "Ödül damga sayısı geçersiz."
+        return False, {}, "Ödül mühür sayısı geçersiz."
     if n < 0 or n > MAX_REWARD_STAMPS:
-        return False, {}, f"Ödül 0 ile {MAX_REWARD_STAMPS} damga arasında olmalıdır."
+        return False, {}, f"Ödül 0 ile {MAX_REWARD_STAMPS} mühür arasında olmalıdır."
     if n == 0:
         return True, {"reward_stamps": 0, "action_url": None, "action_label": None}, None
     url = str(action_url or "").strip()
@@ -165,7 +165,7 @@ def submit_campaign(conn: sqlite3.Connection, campaign_id: int, customer_id: int
     now = get_istanbul_now_iso()
     p = _participation(conn, campaign_id, customer_id)
     if p and p["status"] == "approved":
-        return {"status": "already_approved", "message": "Bu kampanyanın damgası zaten kartınıza eklendi. 🎉", **_state(conn, campaign_id, customer_id)}
+        return {"status": "already_approved", "message": "Bu kampanyanın mührü zaten kartınıza eklendi. 🎉", **_state(conn, campaign_id, customer_id)}
     if p:
         conn.execute(
             "UPDATE campaign_participants SET status = 'pending', proof_name = ?, submitted_at = ?, reject_reason = NULL, "
@@ -181,7 +181,7 @@ def submit_campaign(conn: sqlite3.Connection, campaign_id: int, customer_id: int
     log_audit(conn, f"customer:{customer_id}", "campaign_submitted", f"Kampanya #{campaign_id} '{camp['title']}' için doğrulama istendi.")
     return {
         "status": "success",
-        "message": "Teşekkürler! Yorumun kontrol edildikten sonra damgan kartına eklenecek. ⏳",
+        "message": "Teşekkürler! Yorumun kontrol edildikten sonra mührün kartına eklenecek. ⏳",
         **_state(conn, campaign_id, customer_id),
     }
 
@@ -229,7 +229,7 @@ def review_participant(
                   f"Kampanya #{campaign_id} '{camp['title']}': müşteri #{customer_id} reddedildi ({clean_reason}).")
         activity.record_campaign(conn, customer_id, camp["title"], False, who, reason=clean_reason,
                                  stamps_after=get_customer_counts(conn, customer_id)[0])
-        return {"status": "success", "message": "Başvuru reddedildi; damga verilmedi.", "participant_status": "rejected"}
+        return {"status": "success", "message": "Başvuru reddedildi; mühür verilmedi.", "participant_status": "rejected"}
 
     if _rewarded_before(conn, campaign_id, customer_id):
         return {"status": "error", "message": "Bu telefon numarası bu kampanyanın ödülünü daha önce (silinmiş bir hesapla) aldı."}
@@ -257,7 +257,7 @@ def review_participant(
         (now, reviewer or None, n, phone_hash(cust["phone_e164"]), now, campaign_id, customer_id),
     )
     log_audit(conn, who, "campaign_reward_approved",
-              f"Kampanya #{campaign_id} '{camp['title']}': müşteri #{customer_id} onaylandı, +{n} damga verildi.")
+              f"Kampanya #{campaign_id} '{camp['title']}': müşteri #{customer_id} onaylandı, +{n} mühür verildi.")
 
     current_stamps, usable = get_customer_counts(conn, customer_id)
     activity.record_campaign(conn, customer_id, camp["title"], True, who, stamps=n, stamps_after=current_stamps,
@@ -277,7 +277,7 @@ def review_participant(
         logger.warning("Kampanya onayı sonrası bildirim hatası yoksayıldı: %s", exc)
     return {
         "status": "success",
-        "message": f"Onaylandı: +{n} damga verildi." + (" Ödül kahvesi hazır! 🎁" if unlocked_any else ""),
+        "message": f"Onaylandı: +{n} mühür verildi." + (" Ödül kahvesi hazır! 🎁" if unlocked_any else ""),
         "participant_status": "approved",
         "reward_unlocked": unlocked_any,
         "current_stamps": current_stamps,

@@ -306,10 +306,10 @@ def get_customer_counts(conn: sqlite3.Connection, customer_id: int) -> tuple[int
     return current_stamps, usable_rewards_count
 
 
-WELCOME_GIFT_MESSAGE = "Hoş geldin! Kayıt hediyesi olarak +1 damga kartına eklendi 🎁"
+WELCOME_GIFT_MESSAGE = "Hoş geldin! Kayıt hediyesi olarak +1 mühür kartına eklendi 🎁"
 WELCOME_LOCKED_MESSAGE = (
-    "Hesabınız açıldı. Hoş geldin damgası daha önce kullanıldığı için bu kayıtta damga verilmedi; "
-    "sonraki ziyaretlerinizde damga kazanabilirsiniz. ☕"
+    "Hesabınız açıldı. Hoş geldin mührü daha önce kullanıldığı için bu kayıtta mühür verilmedi; "
+    "sonraki ziyaretlerinizde mühür kazanabilirsiniz. ☕"
 )
 
 # ---------------------------------------------------------------------------
@@ -317,8 +317,8 @@ WELCOME_LOCKED_MESSAGE = (
 # ---------------------------------------------------------------------------
 # Tek seferlik hediye damgaları (kayıt / uygulama yükleme / bildirim): gerçek alışveriş damgası değildir
 GIFT_SOURCES = ("welcome", "bonus_pwa", "bonus_notif")
-GIFT_PENDING_NOTE = "ilk ziyaretinde kasadaki ilk damganla birlikte kartına eklenecek 🎁"
-WELCOME_PENDING_MESSAGE = "Hoş geldin! Kayıt hediyen (+1 damga) " + GIFT_PENDING_NOTE
+GIFT_PENDING_NOTE = "ilk ziyaretinde kasadaki ilk mührünle birlikte kartına eklenecek 🎁"
+WELCOME_PENDING_MESSAGE = "Hoş geldin! Kayıt hediyen (+1 mühür) " + GIFT_PENDING_NOTE
 NEW_ACCOUNT_IP_LIMIT = 15          # aynı IP'den saatte en fazla bu kadar YENİ hesap (kafe Wi-Fi'ı ortak IP'dir: cömert)
 NEW_ACCOUNT_IP_WINDOW = 3600
 TOO_MANY_NEW_ACCOUNTS_MSG = "Bu bağlantıdan çok fazla yeni kayıt yapıldı. Lütfen biraz sonra tekrar deneyin ya da kasaya sorun."
@@ -326,11 +326,11 @@ IMPLAUSIBLE_PHONE_MSG = "Bu numara geçerli görünmüyor. Lütfen kendi cep tel
 # (bekleme sütunu, damga kaynağı, verildi-zamanı sütunu, denetim eylemi, denetim metni)
 _PENDING_GIFTS = (
     ("welcome_bonus_pending", "welcome", "welcome_bonus_at", "welcome_gift",
-     "Bekletilen kayıt hediyesi ilk gerçek damgayla birlikte verildi (+1)."),
+     "Bekletilen kayıt hediyesi ilk gerçek mühürle birlikte verildi (+1)."),
     ("pwa_bonus_pending", "bonus_pwa", "pwa_bonus_at", "pwa_bonus_claimed",
-     "Bekletilen uygulama indirme hediyesi ilk gerçek damgayla birlikte verildi (+1)."),
+     "Bekletilen uygulama indirme hediyesi ilk gerçek mühürle birlikte verildi (+1)."),
     ("notif_bonus_pending", "bonus_notif", "push_bonus_at", "notif_bonus_claimed",
-     "Bekletilen bildirim hediyesi ilk gerçek damgayla birlikte verildi (+1)."),
+     "Bekletilen bildirim hediyesi ilk gerçek mühürle birlikte verildi (+1)."),
 )
 
 
@@ -464,13 +464,13 @@ def grant_welcome_gift(
     if locked or (row is not None and row["a"]):
         out["locked"] = True
         log_audit(conn, f"customer:{customer_id}", "welcome_stamp_denied",
-                  "Daha önce hesabını silmiş kimlik ya da hediyesini almış cihaz: hoş geldin damgası verilmedi.")
+                  "Daha önce hesabını silmiş kimlik ya da hediyesini almış cihaz: hoş geldin mührü verilmedi.")
         return out
     # ADR-39: evden rastgele numarayla açılan hesap hediye toplayamaz; hediye ilk gerçek damgayla birlikte gelir
     if gifts_require_visit(conn) and not has_verified_stamp(conn, customer_id):
         conn.execute("UPDATE customers SET welcome_bonus_pending = 1 WHERE id = ?", (customer_id,))
         log_audit(conn, f"customer:{customer_id}", "welcome_gift_pending",
-                  "Kayıt hediyesi ilk gerçek damgaya (kasada) kadar bekletiliyor.")
+                  "Kayıt hediyesi ilk gerçek mühre (kasada) kadar bekletiliyor.")
         out["pending"] = True
         return out
     seal = _get_fallback_active_seal(conn)
@@ -481,7 +481,7 @@ def grant_welcome_gift(
         "UPDATE customers SET welcome_bonus_awarded = 1, welcome_bonus_at = COALESCE(welcome_bonus_at, ?) WHERE id = ?",
         (now_iso, customer_id),
     )
-    log_audit(conn, f"customer:{customer_id}", "welcome_gift", "Kayıt hediyesi olarak +1 damga verildi.")
+    log_audit(conn, f"customer:{customer_id}", "welcome_gift", "Kayıt hediyesi olarak +1 mühür verildi.")
     stamps, rewards = get_customer_counts(conn, customer_id)
     activity.record_welcome_gift(conn, customer_id, channel, stamps, reward_unlocked)
     if phone_e164:
@@ -926,30 +926,30 @@ def issue_stamp(
 
 
 INACTIVE_QR_MESSAGE = "Bu QR kod işletme tarafından devre dışı bırakıldı. Kasadaki güncel QR kodu okut."
-STALE_QR_MESSAGE = "Bu QR kodu artık kullanılmıyor. Damga için kasadaki güncel QR'ı okut."
+STALE_QR_MESSAGE = "Bu QR kodu artık kullanılmıyor. Mühür için kasadaki güncel QR'ı okut."
 # ADR-30 güvenli mod: basılı (sabit) QR yalnızca kayıt + uygulama içindir
 STATIC_QR_REGISTER_MESSAGE = (
-    "Kasadaki bu QR şu an yalnızca kayıt ve uygulama içindir; damga vermez. Damga için telefonunu kasadaki NFC etiketine dokundur ya da kasadaki "
+    "Kasadaki bu QR şu an yalnızca kayıt ve uygulama içindir; mühür vermez. Mühür için telefonunu kasadaki NFC etiketine dokundur ya da kasadaki "
     "ekranda görünen QR'ı okut."
 )
 # ADR-35: sistemi açan kayıt / uygulama QR'ı (/m/kayit) — damga vermez, damga ayrı "Damga" QR'ındadır
 KAYIT_QR_MESSAGE = (
-    "Bu QR uygulamayı açar ve kayıt içindir; damga vermez. Damga için kasadaki “Damga” QR'ını okut "
+    "Bu QR uygulamayı açar ve kayıt içindir; mühür vermez. Mühür için kasadaki “Mühür” QR'ını okut "
     "ya da NFC etiketine dokundur."
 )
 # NTAG 424 DNA dokunuşları (ADR-30)
 _NFC_REJECTION_MESSAGES = {
-    "used": "Bu NFC dokunuşu kullanıldı. Yeni damga için telefonunu kasadaki NFC etiketine yeniden dokundur.",
+    "used": "Bu NFC dokunuşu kullanıldı. Yeni mühür için telefonunu kasadaki NFC etiketine yeniden dokundur.",
     "expired": "Bu NFC dokunuşunun süresi doldu. Telefonunu kasadaki NFC etiketine yeniden dokundur.",
     "held_elsewhere": "Bu NFC dokunuşu başka bir telefonda açıldı. Telefonunu kasadaki NFC etiketine yeniden dokundur.",
 }
-NFC_SELF_USED_MESSAGE = "Bu dokunuşla işlemin zaten yapıldı ✓ Yeni damga için telefonunu etikete yeniden dokundur."
+NFC_SELF_USED_MESSAGE = "Bu dokunuşla işlemin zaten yapıldı ✓ Yeni mühür için telefonunu etikete yeniden dokundur."
 NFC_INVALID_MESSAGE = "Bu NFC etiketi doğrulanamadı. Telefonunu kasadaki NFC etiketine yeniden dokundur ya da kasiyere söyle."
 NFC_STALE_MESSAGE = "Bu NFC dokunuşu artık geçerli değil. Telefonunu kasadaki NFC etiketine yeniden dokundur."
 NFC_DISABLED_MESSAGE = "Bu NFC etiketi işletme tarafından devre dışı bırakıldı. Kasadaki güncel etikete dokundur ya da kasiyere söyle."
 NFC_NOT_CONFIGURED_MESSAGE = "NFC etiketi henüz kurulmadı. Kasadaki QR'ı okut ya da kasiyere söyle."
 # Fabrika anahtarı (00…00) herkesçe bilinir: bu anahtarla "geçerli" imza herkes tarafından üretilebilir, damga verilmez.
-NFC_ZERO_KEY_MESSAGE = "NFC damgası şu an kullanılamıyor. Kasadaki ekranda görünen QR'ı okut ya da kasiyere söyle."
+NFC_ZERO_KEY_MESSAGE = "NFC mührü şu an kullanılamıyor. Kasadaki ekranda görünen QR'ı okut ya da kasiyere söyle."
 _ZERO_KEY = bytes(16)
 # Sunucunun ürettiği cihaz belirteci (generate_token(32) → 43 karakter URL-safe); benimsenecek istemci değeri bu biçimde olmalı
 _ADOPTABLE_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{32,128}$")
@@ -958,15 +958,15 @@ _CHANNELS = {
     "nfc": ("Kasa NFC etiketi (424 DNA)", "KASA_NFC", "Kasa NFC"),
     "display": ("Kasa QR Ekranı", "KASA_EKRAN", "Kasa QR Ekranı"),
 }
-_DEFAULT_CHANNEL = ("Kasa Damga QR'ı", "KASA_QR", "Kasa Damga QR")
+_DEFAULT_CHANNEL = ("Kasa Mühür QR'ı", "KASA_QR", "Kasa Mühür QR")
 # "Aynı ziyarette tek QR damgası" beklemesine sayılmayan tek seferlik hediye damgaları (ADR-29)
 _COOLDOWN_EXEMPT_SOURCES = ("bonus_pwa", "bonus_notif", "campaign", "welcome")
 # durum → (status, müşteriye mesaj, şüphe nedeni)
 _CODE_REJECTIONS = {
-    "used": ("code_used", "Bu damga kodu kullanıldı. Yeni damga için kasadaki ekranda görünen güncel QR'ı okut.", "claim_replay"),
-    "expired": ("code_expired", "Bu damga kodunun süresi doldu. Kasadaki ekranda görünen güncel QR'ı okut.", "stamp_code_expired"),
-    "held_elsewhere": ("code_held", "Bu damga kodu başka bir telefonda açıldı. Kasadaki ekranda görünen güncel QR'ı okut.", "claim_replay"),
-    "invalid": ("code_invalid", "Geçersiz damga kodu. Kasadaki ekranda görünen güncel QR'ı okut.", "qr_invalid"),
+    "used": ("code_used", "Bu mühür kodu kullanıldı. Yeni mühür için kasadaki ekranda görünen güncel QR'ı okut.", "claim_replay"),
+    "expired": ("code_expired", "Bu mühür kodunun süresi doldu. Kasadaki ekranda görünen güncel QR'ı okut.", "stamp_code_expired"),
+    "held_elsewhere": ("code_held", "Bu mühür kodu başka bir telefonda açıldı. Kasadaki ekranda görünen güncel QR'ı okut.", "claim_replay"),
+    "invalid": ("code_invalid", "Geçersiz mühür kodu. Kasadaki ekranda görünen güncel QR'ı okut.", "qr_invalid"),
 }
 SELF_REPLAY_GRACE = timedelta(minutes=5)   # kendi kodunu hemen yeniden açmak (çift okutma / yenileme) şüphe sayılmaz
 
@@ -1022,7 +1022,7 @@ def _rejected_stamp_code(
     if state == "used" and customer and row is not None and row["used_by_customer_id"] == customer["id"]:
         # Kendi kullandığı kodu yeniden açan müşteri (çift okutma, sekme yenileme veya kopyala-yapıştır): damga yok.
         result["message"] = NFC_SELF_USED_MESSAGE if is_nfc else (
-            "Bu kodla işlemin zaten yapıldı ✓ Yeni damga için kasadaki ekranda görünen güncel QR'ı okut."
+            "Bu kodla işlemin zaten yapıldı ✓ Yeni mühür için kasadaki ekranda görünen güncel QR'ı okut."
         )
         used_at = parse_to_istanbul(row["used_at"])
         if used_at is None or now - used_at <= SELF_REPLAY_GRACE:
@@ -1102,7 +1102,7 @@ def _static_qr_registration(
     elif gift.get("pending"):
         opening = "Hesabın açıldı ✓ " + WELCOME_PENDING_MESSAGE + " "
     elif gift.get("locked"):
-        opening = "Hesabın açıldı ✓ Hoş geldin damgası daha önce kullanıldığı için kayıt hediyesi verilmedi. "
+        opening = "Hesabın açıldı ✓ Hoş geldin mührü daha önce kullanıldığı için kayıt hediyesi verilmedi. "
     else:
         opening = "Hesabın açıldı ✓ "
     return {
@@ -1282,7 +1282,7 @@ def _process_claim_submission(
                 return _static_qr_registration(conn, customer, device_token, phone_raw, consent, now_iso, channel="app",
                                                otp=otp)
             if customer is None and (phone_raw is None or str(phone_raw).strip() == ""):
-                return {"status": "need_auth", "message": "Numaranı yaz, damgan seni bekliyor. ☕"}
+                return {"status": "need_auth", "message": "Numaranı yaz, mührün seni bekliyor. ☕"}
             opened = stamp_codes.create_stamp_code(conn, origin="scan", ttl_seconds=stamp_codes.SCAN_TTL_SECONDS, now=now)
             row = stamp_codes.find_code(conn, opened["code"])
             trace["row"] = row
@@ -1318,7 +1318,7 @@ def _process_claim_submission(
     gift: dict[str, Any] = {}    # ADR-35: kayıt hediyesinin sonucu (get_or_create içinde verilir)
     if not customer_id:
         if phone_raw is None or str(phone_raw).strip() == "":
-            return _held({"status": "need_auth", "message": "Numaranı yaz, damgan seni bekliyor. ☕"})
+            return _held({"status": "need_auth", "message": "Numaranı yaz, mührün seni bekliyor. ☕"})
         try:
             phone_e164 = normalize_phone(phone_raw)
             pre = conn.execute("SELECT deleted_at FROM customers WHERE phone_e164 = ?", (phone_e164,)).fetchone()
@@ -1391,11 +1391,11 @@ def _process_claim_submission(
     if count_today_stamps(conn, customer_id, now) >= daily_limit:
         stamp_codes.consume_code(conn, row["id"], customer_id, "limit", now)
         _log_code_for_cashier(conn, row, customer_id, phone_e164, "stamp_denied_daily_limit",
-                              f"Kasa Damga QR'ı — günlük limit {daily_limit}", client_ip)
+                              f"Kasa Mühür QR'ı — günlük limit {daily_limit}", client_ip)
         current_stamps, usable_rewards_count = get_customer_counts(conn, customer_id)
         return {
             "status": "limit_reached",
-            "message": f"Bugünkü maksimum damga limitinize ({daily_limit} damga) ulaştınız. Yarın tekrar bekleriz! ☕",
+            "message": f"Bugünkü maksimum mühür limitinize ({daily_limit} mühür) ulaştınız. Yarın tekrar bekleriz! ☕",
             "current_stamps": current_stamps,
             "usable_rewards_count": usable_rewards_count,
             "display_name": display_name,
@@ -1410,7 +1410,7 @@ def _process_claim_submission(
         current_stamps, usable_rewards_count = get_customer_counts(conn, customer_id)
         return {
             "status": "interval_limit",
-            "message": f"Bu ziyaretin damgası zaten eklendi ✓ Yeni QR damgası en erken {wait_until:%H:%M}'de alınabilir.",
+            "message": f"Bu ziyaretin mührü zaten eklendi ✓ Yeni QR mührü en erken {wait_until:%H:%M}'de alınabilir.",
             "current_stamps": current_stamps,
             "usable_rewards_count": usable_rewards_count,
             "display_name": display_name,
@@ -1437,9 +1437,9 @@ def _process_claim_submission(
         welcome_gift = True              # yeni kayıt + ilk damga: bekletilen kayıt hediyesi şimdi eklendi
         pending_before -= 1
     channel_log, channel_code, channel_reason = _CHANNELS.get(row["origin"], _DEFAULT_CHANNEL)
-    log_audit(conn, f"customer:{customer_id}", "stamp_added", f"{channel_log} (tek kullanımlık kod #{row['id']}) ile damga verildi.")
+    log_audit(conn, f"customer:{customer_id}", "stamp_added", f"{channel_log} (tek kullanımlık kod #{row['id']}) ile mühür verildi.")
     _log_code_for_cashier(conn, row, customer_id, phone_e164, "stamp_added",
-                          "Kasa Damga QR'ı (müşteri okuttu)" + (" — ödül hazır" if reward_unlocked else ""), client_ip)
+                          "Kasa Mühür QR'ı (müşteri okuttu)" + (" — ödül hazır" if reward_unlocked else ""), client_ip)
 
     current_stamps, usable_rewards_count = get_customer_counts(conn, customer_id)
 
@@ -1467,14 +1467,14 @@ def _process_claim_submission(
             business_name=business_name,
         )
     except Exception as push_exc:
-        logger.warning("Damga sonrası push bildirim hatası yoksayıldı: %s", str(push_exc))
+        logger.warning("Mühür sonrası push bildirim hatası yoksayıldı: %s", str(push_exc))
 
-    message = "Tebrikler! Ödül kahveniz hazır! 🎁" if reward_unlocked else "Damganız başarıyla eklendi! ☕"
+    message = "Tebrikler! Ödül kahveniz hazır! 🎁" if reward_unlocked else "Mührünüz başarıyla eklendi! ☕"
     if welcome_gift:
-        message = "Hoş geldin! Kayıt hediyen +1 damga ve bu ziyaretin damgası kartına eklendi 🎁☕" + (
+        message = "Hoş geldin! Kayıt hediyen +1 mühür ve bu ziyaretin mührü kartına eklendi 🎁☕" + (
             " Ödül kahven hazır!" if reward_unlocked else "")
     if pending_before > 0:
-        message += f" Bekleyen {pending_before} hediye damgan da kartına eklendi 🎁"
+        message += f" Bekleyen {pending_before} hediye mührün de kartına eklendi 🎁"
     return {
         "status": "success",
         "message": message,
@@ -1527,7 +1527,7 @@ def _grant_bonus_stamp(
     current_stamps, usable_rewards_count = get_customer_counts(conn, customer_id)
     pending_column = "pwa_bonus_pending" if flag_column == "pwa_bonus_claimed" else "notif_bonus_pending"
     gift_label = "Uygulama hediyen" if flag_column == "pwa_bonus_claimed" else "Bildirim hediyen"
-    pending_message = f"Teşekkürler! {gift_label} (+1 damga) {GIFT_PENDING_NOTE}"
+    pending_message = f"Teşekkürler! {gift_label} (+1 mühür) {GIFT_PENDING_NOTE}"
     if customer["flag"] == 1:
         if customer["pending"]:
             return {"status": "pending", "message": pending_message, "current_stamps": current_stamps,
@@ -1544,7 +1544,7 @@ def _grant_bonus_stamp(
     if not bonus_enabled(conn, "install" if flag_column == "pwa_bonus_claimed" else "notif"):
         return {
             "status": "disabled",
-            "message": "Bu hediye damga şu an verilmiyor.",
+            "message": "Bu hediye mühür şu an verilmiyor.",
             "current_stamps": current_stamps,
             "usable_rewards_count": usable_rewards_count,
             flag_key: 0,
@@ -1554,7 +1554,7 @@ def _grant_bonus_stamp(
     if gifts_require_visit(conn) and not has_verified_stamp(conn, customer_id):
         cursor.execute(f"UPDATE customers SET {flag_column} = 1, {pending_column} = 1 WHERE id = ?", (customer_id,))
         log_audit(conn, f"customer:{customer_id}", f"{audit_action}_pending",
-                  f"{gift_label.replace('hediyen', 'hediyesi')} ilk gerçek damgaya (kasada) kadar bekletiliyor.")
+                  f"{gift_label.replace('hediyen', 'hediyesi')} ilk gerçek mühre (kasada) kadar bekletiliyor.")
         return {"status": "pending", "message": pending_message, "current_stamps": current_stamps,
                 "usable_rewards_count": usable_rewards_count, flag_key: 1}
 
@@ -1594,7 +1594,7 @@ def _grant_bonus_stamp(
             business_name=get_setting(conn, "business_name", DEFAULT_BUSINESS_NAME),
         )
     except Exception as push_exc:
-        logger.warning("Bonus damga sonrası push bildirim hatası yoksayıldı: %s", str(push_exc))
+        logger.warning("Bonus mühür sonrası push bildirim hatası yoksayıldı: %s", str(push_exc))
 
     return {
         "status": "success",
@@ -1622,11 +1622,11 @@ def claim_pwa_install_bonus(conn: sqlite3.Connection, customer_id: int) -> dict[
         flag_column="pwa_bonus_claimed",
         flag_key="pwa_bonus_claimed",
         audit_action="pwa_bonus_claimed",
-        audit_text="Uygulama indirme hediyesi olarak +1 damga verildi.",
+        audit_text="Uygulama indirme hediyesi olarak +1 mühür verildi.",
         sync_code="PWA_BONUS",
         sync_label="UYGULAMA_INDIRME_HEDIYESI",
-        success_message="Tebrikler! Uygulamayı indirdiğiniz için +1 Ücretsiz Damga hesabınıza eklendi! 🎉",
-        already_message="Uygulama indirme hediye damgası daha önce hesabınıza eklendi.",
+        success_message="Tebrikler! Uygulamayı indirdiğiniz için +1 Ücretsiz Mühür hesabınıza eklendi! 🎉",
+        already_message="Uygulama indirme hediye mührü daha önce hesabınıza eklendi.",
     )
 
 
@@ -1648,11 +1648,11 @@ def claim_notif_bonus(conn: sqlite3.Connection, customer_id: int, require_subscr
         flag_column="notif_bonus_claimed",
         flag_key="notif_bonus_claimed",
         audit_action="notif_bonus_claimed",
-        audit_text="Bildirimleri açma hediyesi olarak +1 damga verildi.",
+        audit_text="Bildirimleri açma hediyesi olarak +1 mühür verildi.",
         sync_code="NOTIF_BONUS",
         sync_label="BILDIRIM_ACMA_HEDIYESI",
-        success_message="Teşekkürler! Bildirimleri açtığın için +1 Hediye Damga hesabına eklendi! 🎁",
-        already_message="Bildirim hediye damgası daha önce hesabınıza eklendi.",
+        success_message="Teşekkürler! Bildirimleri açtığın için +1 Hediye Mühür hesabına eklendi! 🎁",
+        already_message="Bildirim hediye mührü daha önce hesabınıza eklendi.",
     )
 
 
@@ -1682,7 +1682,7 @@ def confirm_browser_notification_permission(
 
     if permission != "granted":
         return {**base, "status": "not_granted",
-                "message": "Tarayıcı bildirim izni verilmedi; hediye damga eklenmedi."}
+                "message": "Tarayıcı bildirim izni verilmedi; hediye mühür eklenmedi."}
 
     bonus = claim_notif_bonus(conn, customer_id, require_subscription=False)
     if bonus.get("status") not in ("success", "already_claimed", "disabled", "pending"):
@@ -1702,7 +1702,7 @@ def confirm_browser_notification_permission(
         "push_bonus_awarded": awarded or already,
         "message": bonus.get("message") if awarded or bonus.get("status") == "pending" else (
             "✅ Bildirimler açık." if bonus.get("status") == "disabled"
-            else "✅ Bildirimler açık. Hediye damganız daha önce hesabınıza eklenmişti."),
+            else "✅ Bildirimler açık. Hediye mührünüz daha önce hesabınıza eklenmişti."),
         "current_stamps": bonus.get("current_stamps"),
         "usable_rewards_count": bonus.get("usable_rewards_count"),
     }

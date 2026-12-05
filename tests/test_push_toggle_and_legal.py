@@ -56,7 +56,7 @@ def test_campaign_push_uses_ttl_urgency_and_has_no_close_hint(client, monkeypatc
     _consent(client, h)
     client.cookies.clear()
     client.post("/panel/login", json=MANAGER)
-    res = client.post("/api/admin/push/send", json={"title": "Fırsat", "body": "Bugün 2 damga!"}).json()
+    res = client.post("/api/admin/push/send", json={"title": "Fırsat", "body": "Bugün 2 mühür!"}).json()
     assert res["status"] == "success" and res["sent_count"] == 1
 
     payload, kw = calls[-1]
@@ -65,7 +65,7 @@ def test_campaign_push_uses_ttl_urgency_and_has_no_close_hint(client, monkeypatc
     # ADR-36 (Y-04): gönderici kimliği başlıkta (marka adı), gövdenin sonunda kısa ret satırı; düğme (action/optout) yok
     from app.config import DEFAULT_BUSINESS_NAME
     assert payload["title"].startswith(DEFAULT_BUSINESS_NAME)
-    assert payload["body"] == "Bugün 2 damga!\nKapatmak için: Profil › Kampanya Bildirimleri"
+    assert payload["body"] == "Bugün 2 mühür!\nKapatmak için: Profil › Kampanya Bildirimleri"
     assert push_service.CAMPAIGN_OPTOUT_HINT == "Kapatmak için: Profil › Kampanya Bildirimleri"
     assert "optout" not in payload and "actions" not in payload and not hasattr(push_service, "OPTOUT_HINT")
 

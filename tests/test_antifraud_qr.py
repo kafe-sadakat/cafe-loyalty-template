@@ -123,7 +123,7 @@ def test_welcome_stamp_is_not_given_again_after_account_delete(client):
     again = _new_client()   # yeni cihaz, aynı numara
     r = again.post("/api/claim", json={"claim_token": _code(), "phone": phone, **CONSENT}).json()
     assert r["status"] == "success" and r["welcome_locked"] is True and r["current_stamps"] == 0
-    assert "damga verilmedi" in r["message"]
+    assert "mühür verilmedi" in r["message"]
     # sonraki normal ziyarette damga kazanır (hesap kilitli değil, yalnızca kayıt anı bonusu verilmez)
     nxt = again.post("/api/claim", json={"claim_token": _code(), "device_token": r["device_token"]}).json()
     assert nxt["status"] == "success" and nxt["current_stamps"] == 1
@@ -138,7 +138,7 @@ def test_welcome_gift_never_given_twice_even_through_login_after_delete(client):
     assert client.post("/api/delete-my-data", json={"phone": phone}, headers={"X-Device-Token": tok}).json()["status"] == "success"
     again = _new_client().post("/api/auth/login", json={"phone": phone, **CONSENT}).json()
     assert again["status"] == "success" and again["current_stamps"] == 0 and again["welcome_gift"] is False
-    assert again["welcome_locked"] is True and "damga verilmedi" in again["welcome_message"]
+    assert again["welcome_locked"] is True and "mühür verilmedi" in again["welcome_message"]
 
 
 def test_welcome_stamp_locked_by_device_even_with_new_phone(client):
@@ -161,7 +161,7 @@ def test_cashier_screen_is_single_search_and_dynamic_slots(client):
     page = staff.get("/personel").text
     assert page.count('id="cust-search"') == 1 and "Fiş Ver" not in page and "printReceipt" not in page and "bb-receipt" not in page
     assert "2. Adım" not in page and "1. Adım" not in page and "0 / 8" not in page and "appendNum" not in page
-    assert "HEDİYE KAHVEYİ VER (ONAYLA)" in page and "+1 DAMGA BAS" in page
+    assert "HEDİYE KAHVEYİ VER (ONAYLA)" in page and "+1 MÜHÜR BAS" in page
     assert "stamp_target" in page or "c.stamp_target" in page   # kutu sayısı ayardan (müşteri JSON'undan) gelir
 
 
@@ -170,4 +170,4 @@ def test_customer_home_has_no_quick_access_box_or_username(client):
     assert "Hızlı Erişim" not in page and 'id="push-toggle-btn"' not in page and 'id="pwa-install-btn"' not in page
     assert 'id="home-engage-card"' in page and 'id="notif-bonus-card"' not in page and "home-user-name" not in page
     # Engelleyici tam ekran bildirim/yükleme pop-up'ı yok; kart damga vaadi vermez
-    assert "pwa-install-popup-modal" not in page and "+1 Damga Al" not in page and "Fırsatları ve hediye kahveni kaçırmamak için" in page
+    assert "pwa-install-popup-modal" not in page and "+1 Mühür Al" not in page and "Fırsatları ve hediye kahveni kaçırmamak için" in page

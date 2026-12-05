@@ -241,7 +241,7 @@ def test_static_qr_registers_and_stamps_once_pasted_link_gives_nothing_same_visi
         set_setting(conn, "min_interval_minutes", "60")
 
     first = client.get("/k/m/qr")
-    assert first.status_code == 200 and "Kayıt Ol ve Damgamı Al" in first.text
+    assert first.status_code == 200 and "Kayıt Ol ve Mührümü Al" in first.text
     code = first.headers["x-claim-token"]
 
     # Numara girilmeden istenirse kayıt ekranı istenir (açılış bu tarayıcıya ayrılır)
@@ -738,7 +738,7 @@ def test_stamp_triggers_push_notification_and_reward_notification(client, monkey
     r1 = client.post("/api/claim", json={"claim_token": c1})
     assert r1.json()["status"] == "success"
     assert len(sent_payloads) == 1
-    assert "Damgan eklendi" in sent_payloads[0]["payload"]["title"] or "Damgan eklendi" in sent_payloads[0]["payload"]["body"]
+    assert "Mührün eklendi" in sent_payloads[0]["payload"]["title"] or "Mührün eklendi" in sent_payloads[0]["payload"]["body"]
     assert "ödüle 1 kaldı" in sent_payloads[0]["payload"]["body"]
 
     # 2. Damga (Hedef=3) -> "Ödülün hazır"

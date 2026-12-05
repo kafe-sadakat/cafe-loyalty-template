@@ -1,5 +1,5 @@
 ﻿"""
-Çalışan (kasiyer) paneli işlemleri — dar yetkili: damga ekle, müşteri kaydet, hediye kullandır.
+Çalışan (kasiyer) paneli işlemleri — dar yetkili: mühür ekle, müşteri kaydet, hediye kullandır.
 Müşteri silme, ürün/fiyat, kampanya ve bildirim yetkisi YOKTUR. Her işlem staff_audit_logs'a yazılır.
 Müşteri araması yalnızca tam telefon numarasıyla yapılır (liste/toplu veri çekme yoktur).
 """
@@ -224,7 +224,7 @@ def staff_add_stamp(
                                      stamps_after=get_customer_counts(conn, row["id"])[0], ip=ip)
         return {
             "status": "limit_reached",
-            "message": f"Bu müşteri bugünkü damga limitine ({daily_limit}) ulaştı.",
+            "message": f"Bu müşteri bugünkü mühür limitine ({daily_limit}) ulaştı.",
             "customer": customer_view(conn, row),
         }
 
@@ -234,7 +234,7 @@ def staff_add_stamp(
         conn, row["id"], seal["id"] if seal else None, now_iso,
         source="staff", actor=actor_username(conn, staff_id, staff_name),
     )
-    log_audit(conn, f"staff:{staff_name}", "staff_stamp_added", f"Müşteri #{row['id']} için çalışan +1 damga ekledi.")
+    log_audit(conn, f"staff:{staff_name}", "staff_stamp_added", f"Müşteri #{row['id']} için çalışan +1 mühür ekledi.")
     log_staff_action(conn, staff_name, "stamp_added", row["id"], masked, "reward_unlocked" if reward_unlocked else "", ip, staff_id=staff_id)
 
     stamps, rewards = get_customer_counts(conn, row["id"])
@@ -246,7 +246,7 @@ def staff_add_stamp(
         current_stamps=stamps,
         usable_rewards=rewards,
         add_stamp_code=f"STAFF_{staff_name[:12]}",
-        stamp_reason=f"{display} ({format_phone(row['phone_e164'])}) - Çalışan +1 damga",
+        stamp_reason=f"{display} ({format_phone(row['phone_e164'])}) - Çalışan +1 mühür",
     )
     try:
         notify_customer_after_stamp(
@@ -258,7 +258,7 @@ def staff_add_stamp(
 
     return {
         "status": "success",
-        "message": "Ödül kazanıldı! 🎁" if reward_unlocked else "+1 damga eklendi.",
+        "message": "Ödül kazanıldı! 🎁" if reward_unlocked else "+1 mühür eklendi.",
         "reward_unlocked": reward_unlocked,
         "customer": customer_view(conn, row),
     }

@@ -85,9 +85,9 @@ def test_scan_register_stamp_and_cooldown_are_listed_clearly(client):
     cooldown, stamp, gift, registered = evs
     assert registered["title"] == "Kayıt oldu" and "Kasadaki QR / NFC'yi okutup" in registered["detail"]
     assert gift["title"] == "Kayıt hediyesi verildi" and gift["outcome"] == "ok" and "1/5" in gift["detail"]
-    assert stamp["title"] == "Damga verildi" and stamp["outcome"] == "ok" and "2/5" in stamp["detail"]
-    assert cooldown["title"] == "Damga verilmedi — bekleme süresi dolmadı" and cooldown["outcome"] == "denied"
-    assert "son damgasını" in cooldown["detail"] and "bekleme 60 dk" in cooldown["detail"] and "en erken saat" in cooldown["detail"]
+    assert stamp["title"] == "Mühür verildi" and stamp["outcome"] == "ok" and "2/5" in stamp["detail"]
+    assert cooldown["title"] == "Mühür verilmedi — bekleme süresi dolmadı" and cooldown["outcome"] == "denied"
+    assert "son mührünü" in cooldown["detail"] and "bekleme 60 dk" in cooldown["detail"] and "en erken saat" in cooldown["detail"]
     # kasada yeniden okutmak (yeni sekme) tek başına kötüye kullanım sayılmaz
     assert cooldown["flagged"] is False and cooldown["opened_via"] == "new_tab"
     assert "Yeni sekmede" in cooldown["opened_via_label"] and cooldown["customer_phone"].endswith("02")
@@ -139,7 +139,7 @@ def test_shared_reused_expired_and_forged_links_are_explained(client):
     owner_id, other_id = _cid("5324000004"), _cid("5324000005")
     mine = {e["kind"]: e for e in _events(mgr, customer_id=owner_id)}
     assert mine["stamp"]["actor"] == "Kasa 1" and mine["stamp"]["channel"] == "screen"
-    assert mine["link_refresh"]["flagged"] is False and "İkinci damga verilmedi" in mine["link_refresh"]["detail"]
+    assert mine["link_refresh"]["flagged"] is False and "İkinci mühür verilmedi" in mine["link_refresh"]["detail"]
     assert mine["link_reused"]["flagged"] and "10 dk sonra" in mine["link_reused"]["flag_note"]
     # bağlantının ilk sahibinin listesinde de başkasının denemesi görünür (ilgili müşteri)
     assert mine["link_shared"]["customer_id"] == other_id and mine["link_shared"]["related_customer_id"] == owner_id
@@ -187,7 +187,7 @@ def test_waiting_out_the_cooldown_after_retries_is_noted(client):
         seal_id = conn.execute("SELECT id FROM seals ORDER BY id LIMIT 1").fetchone()[0]
         conn.execute("INSERT INTO stamps (customer_id, seal_id, created_at, source) VALUES (?, ?, ?, 'qr')",
                      (cid, seal_id, (now - timedelta(minutes=62)).isoformat()))
-        activity.record(conn, "cooldown", "Damga verilmedi — bekleme süresi dolmadı", customer_id=cid,
+        activity.record(conn, "cooldown", "Mühür verilmedi — bekleme süresi dolmadı", customer_id=cid,
                         outcome=activity.DENIED, channel="scan", at=(now - timedelta(minutes=40)).isoformat())
     assert _scan(c)["status"] == "success"
     ev = _events(_login(MANAGER), customer_id=cid)[0]
@@ -219,7 +219,7 @@ def test_cashier_and_manager_actions_are_in_the_same_list(client):
     kinds = [e["kind"] for e in _events(mgr, customer_id=cid)]
     assert kinds[:4] == ["admin_set", "admin_stamp", "staff_denied", "staff_stamp"]       # "Ayarla" tek kayıt
     kasa = {e["kind"]: e for e in _events(mgr, customer_id=cid, group="kasa")}
-    assert kasa["staff_stamp"]["actor"] == "Kasa 1" and "Kasiyer Kasa 1 +1 damga bastı" in kasa["staff_stamp"]["detail"]
+    assert kasa["staff_stamp"]["actor"] == "Kasa 1" and "Kasiyer Kasa 1 +1 mühür bastı" in kasa["staff_stamp"]["detail"]
     assert "günlük üst sınır 1" in kasa["staff_denied"]["detail"] and kasa["staff_denied"]["outcome"] == "denied"
     assert "3 → 0" in kasa["admin_set"]["detail"]     # kayıt hediyesi (giriş) + kasiyer + müdür damgası
 
@@ -296,9 +296,9 @@ def test_backfill_once_and_retention(client):
         rows = {r["kind"]: r for r in conn.execute("SELECT * FROM customer_events WHERE customer_id = ?", (cid,))}
         assert "geçmiş kayıt" in rows["staff_stamp"]["detail"] and "kasa1" in rows["staff_stamp"]["detail"]
         assert rows["link_shared"]["flagged"] == 1 and rows["registered"]["outcome"] == "info"
-        activity.record(conn, "stamp", "Damga verildi", customer_id=cid, ip="203.0.113.7",
+        activity.record(conn, "stamp", "Mühür verildi", customer_id=cid, ip="203.0.113.7",
                         at=(now - timedelta(days=4 * 365)).isoformat())
-        activity.record(conn, "stamp", "Damga verildi", customer_id=cid, ip="203.0.113.8", device_token="tok",
+        activity.record(conn, "stamp", "Mühür verildi", customer_id=cid, ip="203.0.113.8", device_token="tok",
                         at=(now - timedelta(days=2 * 365)).isoformat())
         run_retention(conn)
         ips = [r["ip"] for r in conn.execute("SELECT ip FROM customer_events WHERE ip LIKE '203.0.113.%'")]

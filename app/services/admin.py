@@ -416,9 +416,9 @@ def admin_add_stamp(
         )
         current_stamps -= stamp_target
         reward_earned = True
-        log_audit(conn, "admin", "admin_reward_issued", f"Yönetici +1 damga ile Müşteri #{customer_id} ödül kazandı.")
+        log_audit(conn, "admin", "admin_reward_issued", f"Yönetici +1 mühür ile Müşteri #{customer_id} ödül kazandı.")
 
-    log_audit(conn, "admin", "admin_stamp_added", f"Müşteri #{customer_id} için yönetici +1 damga ekledi.")
+    log_audit(conn, "admin", "admin_stamp_added", f"Müşteri #{customer_id} için yönetici +1 mühür ekledi.")
 
     summary = _get_customer_sync_summary(conn, customer_id)
     if log_event:
@@ -433,7 +433,7 @@ def admin_add_stamp(
             usable_rewards=summary["pending_rewards"],
             record_claim=True,
             claim_code=synthetic_token,
-            claim_reason="Admin +1 Damga",
+            claim_reason="Admin +1 Mühür",
         )
         try:
             if notify:
@@ -480,9 +480,9 @@ def admin_remove_stamp(
         row = cursor.fetchone()
 
     if not row:
-        return False, None, "Müşterinin düşürülebilecek aktif damgası bulunmuyor."
+        return False, None, "Müşterinin düşürülebilecek aktif mührü bulunmuyor."
 
-    ok, err = void_stamp(conn, row["id"], "Yönetici panelinden -1 damga düşürüldü", actor="admin")
+    ok, err = void_stamp(conn, row["id"], "Yönetici panelinden -1 mühür düşürüldü", actor="admin")
     if not ok:
         return False, None, err
 
@@ -513,7 +513,7 @@ def admin_set_stamps(
     settings = get_all_settings(conn)
     stamp_target = int(settings.get("stamp_target", "5"))
     if target_count < 0 or target_count >= stamp_target:
-        return False, None, f"Damga sayısı 0 ile {stamp_target - 1} arasında olmalıdır (hedefe ulaşan damga hediyeye dönüşür)."
+        return False, None, f"Mühür sayısı 0 ile {stamp_target - 1} arasında olmalıdır (hedefe ulaşan mühür hediyeye dönüşür)."
     summary = _get_customer_sync_summary(conn, customer_id)
     if not summary:
         return False, None, "Müşteri bulunamadı."
@@ -529,7 +529,7 @@ def admin_set_stamps(
         if not ok:
             return False, None, err
         current = int(summary["current_stamps"])
-    log_audit(conn, "admin", "admin_stamps_set", f"Müşteri #{customer_id} damga sayısı {target_count} olarak ayarlandı.")
+    log_audit(conn, "admin", "admin_stamps_set", f"Müşteri #{customer_id} mühür sayısı {target_count} olarak ayarlandı.")
     if before != target_count:
         activity.record_admin_set(conn, customer_id, before, target_count)
     return True, summary, None
@@ -798,9 +798,9 @@ def void_stamp(conn: sqlite3.Connection, stamp_id: int, reason: str, actor: str 
     cursor.execute("SELECT id, customer_id, voided_at, reward_id FROM stamps WHERE id = ?", (stamp_id,))
     stamp = cursor.fetchone()
     if not stamp:
-        return False, "Damga kaydı bulunamadı."
+        return False, "Mühür kaydı bulunamadı."
     if stamp["voided_at"]:
-        return False, "Bu damga zaten daha önce geri alınmış."
+        return False, "Bu mühür zaten daha önce geri alınmış."
 
     cursor.execute("""
         UPDATE stamps
@@ -819,10 +819,10 @@ def void_stamp(conn: sqlite3.Connection, stamp_id: int, reason: str, actor: str 
                 conn,
                 actor,
                 "reward_auto_voided",
-                f"Damga #{stamp_id} geri alındığı için kullanılmamış ödül #{reward_id} iptal edildi ve kalan damgalar karta döndü."
+                f"Mühür #{stamp_id} geri alındığı için kullanılmamış ödül #{reward_id} iptal edildi ve kalan mühürler karta döndü."
             )
 
-    log_audit(conn, actor, "stamp_voided", f"Damga #{stamp_id} geri alındı. Gerekçe: {reason}")
+    log_audit(conn, actor, "stamp_voided", f"Mühür #{stamp_id} geri alındı. Gerekçe: {reason}")
     return True, None
 
 
@@ -838,7 +838,7 @@ def create_seal_admin(conn: sqlite3.Connection, label: str) -> tuple[bool, str]:
     token = generate_token(24)
     cursor = conn.cursor()
     cursor.execute("INSERT INTO seals (token, label, active) VALUES (?, ?, 1)", (token, label.strip()))
-    log_audit(conn, "admin", "seal_created", f"Yeni mühür '{label}' oluşturuldu.")
+    log_audit(conn, "admin", "seal_created", f"Yeni QR kodu '{label}' oluşturuldu.")
     return True, token
 
 
@@ -846,7 +846,7 @@ def toggle_seal_admin(conn: sqlite3.Connection, seal_id: int) -> bool:
     """Mührün aktif/pasif durumunu değiştirir. Kayıt QR mührü ('kayit', ADR-35) devre dışı bırakılamaz."""
     cursor = conn.cursor()
     cursor.execute("UPDATE seals SET active = 1 - active WHERE id = ? AND token != 'kayit'", (seal_id,))
-    log_audit(conn, "admin", "seal_toggled", f"Mühür #{seal_id} durumu değiştirildi.")
+    log_audit(conn, "admin", "seal_toggled", f"QR kodu #{seal_id} durumu değiştirildi.")
     return True
 
 

@@ -262,7 +262,7 @@ def test_indir_page_is_public_and_does_not_stamp(client):
     # QR okutucu yalnızca standalone'da görünür: sayfada standalone-only sınıfı kullanılıyor
     assert "so-flex" in res.text and "is-standalone" in res.text
     # Sakin birleşik kart (damga vaadi yok); bildirim durumu gerçek izni gösterir; tek anahtar kampanya (ticari ileti) onayı (ADR-24)
-    assert "home-engage-card" in res.text and "Bildirimini Aç, Damgayı Kap!" not in res.text and "Sadakat Kulübü" not in res.text
+    assert "home-engage-card" in res.text and "Bildirimini Aç, Mührü Kap!" not in res.text and "Sadakat Kulübü" not in res.text
     assert "Bizi gerçekten sessize alacak mısın?" not in res.text and 'id="push-off-modal"' not in res.text
     assert 'id="inAppNotificationBanner"' in res.text and 'id="push-switch"' not in res.text
     assert res.text.count('role="switch"') == 1 and 'id="campaign-consent-switch"' in res.text
@@ -279,7 +279,7 @@ def test_auth_screen_has_one_required_and_one_optional_unchecked_consent_box(cli
     assert "Aydınlatma Metni</a>'ni okudum ve anladım." in html and "Onay Metni</a>'ni okudum ve onaylıyorum." in html
     assert "openKvkkModal()" in html and "openMarketingModal()" in html and "consentsComplete()" in html
     # Kayıt ekranında bildirim kartı / anahtarı yok; aydınlatma ve açık rıza metinleri ayrı
-    assert "notification-optin-card" not in html and "Kampanya ve Damga Bildirimleri" not in html
+    assert "notification-optin-card" not in html and "Kampanya ve Mühür Bildirimleri" not in html
     assert "const MARKETING_TEXT" in html and "const KVKK_TEXT" in html
     assert 'id="login-submit-btn" type="submit" disabled' in html
 

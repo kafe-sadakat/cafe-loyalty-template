@@ -261,7 +261,7 @@ def test_display_shows_single_use_codes_and_hides_customer_name():
     _limits(daily=5)
     _static(False)                                                 # basılı QR kapalıyken ekran damga verir
     _m, tablet, display_id = _paired_display()
-    assert "Damganı almak için QR'ı okut" in tablet.get("/k/ekran").text
+    assert "Mührünü almak için QR'ı okut" in tablet.get("/k/ekran").text
     first = tablet.post("/api/ekran/stamp-code", json={}).json()
     assert first["status"] == "success" and "/d/" in first["url"] and first["qr"].startswith("data:image/png")
     with get_db() as conn:

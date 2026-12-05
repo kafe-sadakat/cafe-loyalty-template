@@ -88,7 +88,7 @@ def review_customer(conn: sqlite3.Connection, customer_id: int, action: str, act
     now_iso = get_istanbul_now_iso()
     if action == "reset_stamps":
         conn.execute(
-            "UPDATE stamps SET voided_at = ?, voided_reason = 'Şüpheli istismar incelemesi: damgalar sıfırlandı' "
+            "UPDATE stamps SET voided_at = ?, voided_reason = 'Şüpheli istismar incelemesi: mühürler sıfırlandı' "
             "WHERE customer_id = ? AND voided_at IS NULL",
             (now_iso, customer_id),
         )
@@ -96,7 +96,7 @@ def review_customer(conn: sqlite3.Connection, customer_id: int, action: str, act
             "UPDATE rewards SET voided_at = ? WHERE customer_id = ? AND voided_at IS NULL AND redeemed_at IS NULL",
             (now_iso, customer_id),
         )
-        log_audit(conn, actor, "fraud_reset_stamps", f"Müşteri #{customer_id} damgaları şüpheli istismar nedeniyle sıfırlandı.")
+        log_audit(conn, actor, "fraud_reset_stamps", f"Müşteri #{customer_id} mühürleri şüpheli istismar nedeniyle sıfırlandı.")
     elif action != "clear":
         return False, "Bilinmeyen işlem."
     else:

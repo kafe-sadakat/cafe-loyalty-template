@@ -66,7 +66,7 @@ def _asset_version() -> str:
 # kapsamıyla çakışmaz). Servis çalışanı müşteri kartıyla ortaktır (aynı sw.js + aynı kapsam → tek kayıt).
 PANEL_APPS = {
     "mudur": {"name": "Yönetim", "description": "müdür paneli: müşteriler, işlem kayıtları, kampanyalar, menü"},
-    "personel": {"name": "Kasa", "description": "kasa paneli: damga, ödül teslimi, müşteri sorgulama"},
+    "personel": {"name": "Kasa", "description": "kasa paneli: mühür, ödül teslimi, müşteri sorgulama"},
 }
 
 

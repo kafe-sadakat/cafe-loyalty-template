@@ -353,7 +353,7 @@ def customer_stamp_add(customer_id: int, request: Request):
         ok, customer, err = admin_add_stamp(conn, customer_id, actor_username=_uname(conn, request))
         if not ok:
             return {"status": "error", "message": err}
-        return {"status": "success", "message": "+1 Damga eklendi.", "customer": customer}
+        return {"status": "success", "message": "+1 Mühür eklendi.", "customer": customer}
 
 
 @router.post("/customers/{customer_id}/stamp-remove")
@@ -362,7 +362,7 @@ def customer_stamp_remove(customer_id: int):
         ok, customer, err = admin_remove_stamp(conn, customer_id)
         if not ok:
             return {"status": "error", "message": err}
-        return {"status": "success", "message": "-1 Damga düşürüldü.", "customer": customer}
+        return {"status": "success", "message": "-1 Mühür düşürüldü.", "customer": customer}
 
 
 @router.post("/customers/{customer_id}/redeem-reward")
@@ -438,7 +438,7 @@ def customer_fraud_review(customer_id: int, req: FraudReviewIn, request: Request
         ok, err = review_customer(conn, customer_id, req.action, actor=_actor(request))
         if not ok:
             return {"status": "error", "message": err}
-        msg = "Damgalar sıfırlandı ve uyarı kapatıldı." if req.action == "reset_stamps" else "Uyarı incelendi ve kapatıldı."
+        msg = "Mühürler sıfırlandı ve uyarı kapatıldı." if req.action == "reset_stamps" else "Uyarı incelendi ve kapatıldı."
         return {"status": "success", "message": msg}
 
 
@@ -449,7 +449,7 @@ def customer_stamp_set(customer_id: int, req: StampSetIn):
         ok, customer, err = admin_set_stamps(conn, customer_id, req.count)
         if not ok:
             return {"status": "error", "message": err}
-        return {"status": "success", "message": f"Damga sayısı {req.count} olarak ayarlandı.", "customer": customer}
+        return {"status": "success", "message": f"Mühür sayısı {req.count} olarak ayarlandı.", "customer": customer}
 
 
 @router.post("/customers/{customer_id}/delete")
@@ -773,8 +773,8 @@ def stamp_qr_rotate(request: Request):
     with get_db(immediate=True) as conn:
         stamp_codes.rotate_stamp_qr_token(conn)
         url = base_url + base_path + stamp_codes.stamp_qr_path(conn)
-        log_audit(conn, _actor(request), "stamp_qr_rotated", "Damga QR adresi yenilendi; eski basılı QR damga vermez.")
-    return {"status": "success", "url": url, "message": "Yeni Damga QR'ı hazır. Eski QR artık damga vermez."}
+        log_audit(conn, _actor(request), "stamp_qr_rotated", "Mühür QR adresi yenilendi; eski basılı QR mühür vermez.")
+    return {"status": "success", "url": url, "message": "Yeni Mühür QR'ı hazır. Eski QR artık mühür vermez."}
 
 
 # ---------------------------------------------------------------- damga güvenliği (ADR-30)
@@ -818,7 +818,7 @@ def stamp_security_update(req: StampSecurityIn, request: Request):
             changes.append("NFC 424 DNA anahtarları güncellendi")
         if req.static_qr_stamps is not None:
             set_setting(conn, "static_qr_stamps", "1" if req.static_qr_stamps else "0")
-            changes.append("basılı QR damgası " + ("açıldı" if req.static_qr_stamps else "kapatıldı (yalnızca kayıt)"))
+            changes.append("basılı QR mührü " + ("açıldı" if req.static_qr_stamps else "kapatıldı (yalnızca kayıt)"))
         if changes:
             log_audit(conn, _actor(request), "stamp_security_updated", "; ".join(changes) + ".")
         return {**_stamp_security_payload(conn, request), "message": "Kaydedildi."}

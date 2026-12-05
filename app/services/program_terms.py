@@ -30,51 +30,51 @@ def build_program_terms(settings: Mapping[str, str]) -> str:
     inactive_months = round(INACTIVE_CUSTOMER_DAYS / 365 * 12)
 
     earn = [
-        f"• Kasadaki Damga QR'ını okutarak, kasadaki NFC etiketine dokunarak veya kasa personelinin kartına ekleyerek damga kazanırsın.",
-        f"• Bir günde (Türkiye saati) en fazla {daily_limit} damga kazanabilirsin; kayıt hediyesi bu sınıra sayılmaz.",
+        f"• Kasadaki Mühür QR'ını okutarak, kasadaki NFC etiketine dokunarak veya kasa personelinin kartına ekleyerek mühür kazanırsın.",
+        f"• Bir günde (Türkiye saati) en fazla {daily_limit} mühür kazanabilirsin; kayıt hediyesi bu sınıra sayılmaz.",
     ]
     if cooldown > 0:
         earn.append(
-            f"• QR/NFC ile aldığın bir damgadan sonra yeni bir QR/NFC damgası için {cooldown} dakika geçmesi gerekir "
-            f"(aynı ziyarette tek QR damgası)."
+            f"• QR/NFC ile aldığın bir mühürden sonra yeni bir QR/NFC mührü için {cooldown} dakika geçmesi gerekir "
+            f"(aynı ziyarette tek QR mührü)."
         )
     earn.append(
-        "• Her okutma bir kez geçerlidir: sayfayı yenilemek, ekran görüntüsü almak veya bağlantıyı paylaşmak ek damga vermez."
+        "• Her okutma bir kez geçerlidir: sayfayı yenilemek, ekran görüntüsü almak veya bağlantıyı paylaşmak ek mühür vermez."
     )
 
     # ADR-38: uygulama / bildirim hediyesi panelden kapatılabilir; kapalı olan vaat edilmez
-    gifts = ["• Yeni üyelik: kayıt olduğunda +1 hediye damga."]
+    gifts = ["• Yeni üyelik: kayıt olduğunda +1 hediye mühür."]
     if (settings.get("bonus_install_enabled") or "1").strip() != "0":
-        gifts.append("• Uygulamayı telefonunun ana ekranına eklediğinde +1 hediye damga.")
+        gifts.append("• Uygulamayı telefonunun ana ekranına eklediğinde +1 hediye mühür.")
     if (settings.get("bonus_notif_enabled") or "1").strip() != "0":
-        gifts.append("• Tarayıcı bildirimlerine izin verdiğinde +1 hediye damga. Bu hediye yalnızca tarayıcı iznine bağlıdır; "
+        gifts.append("• Tarayıcı bildirimlerine izin verdiğinde +1 hediye mühür. Bu hediye yalnızca tarayıcı iznine bağlıdır; "
                      "kampanya (ticari ileti) bildirimlerini onaylamana bağlı değildir.")
     if (settings.get("gift_requires_visit") or "1").strip() != "0":
         # ADR-39: hediyeler ilk kasa damgasıyla birlikte eklenir (uydurma numarayla hediye toplamaya karşı)
-        gifts.append("Hediye damgalar, kasada aldığın ilk damgayla birlikte kartına eklenir.")
-    gifts.append("Hesabını silip yeniden kayıt olmak ya da aynı telefonda başka numarayla hesap açmak hediye damgaların "
+        gifts.append("Hediye mühürler, kasada aldığın ilk mühürle birlikte kartına eklenir.")
+    gifts.append("Hesabını silip yeniden kayıt olmak ya da aynı telefonda başka numarayla hesap açmak hediye mühürlerin "
                  "yeniden verilmesini sağlamaz.")
 
     sections = [
         f"{brand} SADAKAT PROGRAMI KOŞULLARI",
         "Bu metin, uygulamadaki sadakat kartının nasıl işlediğini anlatır. Programa kayıt olarak bu koşulları kabul etmiş "
         "olursun; kayıt için ayrıca bir onay kutusu işaretlemen gerekmez.",
-        "1. Damga kazanmak\n" + "\n".join(earn),
-        "2. Hediye damgalar (her biri hesap başına bir kez)\n" + "\n".join(gifts),
+        "1. Mühür kazanmak\n" + "\n".join(earn),
+        "2. Hediye mühürler (her biri hesap başına bir kez)\n" + "\n".join(gifts),
         f"3. Ödül ve kullanımı\n"
-        f"• {target} damgaya ulaştığında \"{reward}\" ödülü kazanırsın.\n"
+        f"• {target} mühre ulaştığında \"{reward}\" ödülü kazanırsın.\n"
         "• Ödülünü kasada, ödeme yaparken personele bildirerek (telefon numaranı veya kullanıcı adını söyleyerek) kullanırsın; "
         "personel onayladığında ödül kullanılmış sayılır.\n"
-        "• Damgalar ve ödüller nakde çevrilemez, başkasına devredilemez veya satılamaz.",
+        "• Mühürler ve ödüller nakde çevrilemez, başkasına devredilemez veya satılamaz.",
         "4. Hesabın silinmesi ve hareketsizlik\n"
-        "• Hesabını silersen damgaların ve kullanılmamış ödüllerin iptal edilir.\n"
-        f"• {inactive_months} ay boyunca hiç işlem yapılmayan hesaplar otomatik olarak anonimleştirilir; bu durumda damga ve "
+        "• Hesabını silersen mühürlerin ve kullanılmamış ödüllerin iptal edilir.\n"
+        f"• {inactive_months} ay boyunca hiç işlem yapılmayan hesaplar otomatik olarak anonimleştirilir; bu durumda mühür ve "
         "kullanılmamış ödüller de iptal olur.",
         "5. Kötüye kullanım\n"
         "• Sistemin kurallarını aşarak (ör. aynı bağlantıyı tekrar kullanarak, başkasının kartını veya sahte hesapları "
-        "kullanarak) kazanılan damgalar incelenip iptal edilebilir.",
+        "kullanarak) kazanılan mühürler incelenip iptal edilebilir.",
         f"6. Programın değişmesi veya sona ermesi\n"
-        f"• {brand}, programın kurallarını (damga hedefi, ödül, günlük sınır, bekleme süresi gibi) değiştirebilir veya "
+        f"• {brand}, programın kurallarını (mühür hedefi, ödül, günlük sınır, bekleme süresi gibi) değiştirebilir veya "
         "programı sona erdirebilir. Değişiklikler uygulamada duyurulur.",
         "7. Bu metin hakkında\n"
         "Bu koşullar uygulamada gösterilir ve güncellenebilir; geçerli olan, uygulamada o an görünen metindir. Kişisel "

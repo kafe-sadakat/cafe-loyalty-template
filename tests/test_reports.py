@@ -59,15 +59,15 @@ def test_report_xlsx_contains_summary_history_campaigns_notifications(client):
 
     summary = {r[0].value: r[1].value for r in wb["Özet"].iter_rows(min_row=6, max_row=16)}
     assert summary["Gelen toplam müşteri"] == 2 and summary["Yeni kayıt olan müşteri"] == 2
-    assert summary["Basılan toplam damga"] == 6 and summary["Verilen (kullanılan) hediye kahve"] == 1
+    assert summary["Basılan toplam mühür"] == 6 and summary["Verilen (kullanılan) hediye kahve"] == 1
     assert summary["Kazanılan hediye hakkı"] == 1 and summary["Aktif kampanya sayısı"] >= 1
     assert summary["Gönderilen bildirim"] == 1
 
     rows = [[c.value for c in r] for r in wb["İşlem Geçmişi"].iter_rows(min_row=6) if r[0].value]
     actions = [(r[1], r[4], r[5]) for r in rows]
-    assert ("burak", "+1 Damga Aldı (Kasa)", "kasa1") in actions                       # kim, ne aldı, kim bastı
+    assert ("burak", "+1 Mühür Aldı (Kasa)", "kasa1") in actions                       # kim, ne aldı, kim bastı
     assert ("Şule Çağlar", "Hediye Kahve Kullandı", "kasa1") in actions                # Türkçe karakterler bozulmaz
-    assert ("Şule Çağlar", "+1 Damga Eklendi (Müdür)", "mudur") in actions
+    assert ("Şule Çağlar", "+1 Mühür Eklendi (Müdür)", "mudur") in actions
     assert any(r[4] == "Yeni Kayıt Oldu" for r in rows)
     sule = [r for r in rows if r[1] == "Şule Çağlar"][0]
     assert sule[3] == "532 700 00 01" and sule[2].startswith("#") and "." in sule[0]    # 5XX biçimi, kod, GG.AA.YYYY
@@ -125,7 +125,7 @@ def test_report_marks_welcome_and_bonus_gifts(client):
     mgr = _login(MANAGER)
     wb = _xlsx(mgr.get(f"{EXPORT}?format=xlsx&month=all"))
     acts = [r[4].value for r in wb["İşlem Geçmişi"].iter_rows(min_row=6)]
-    assert "Hoş Geldin Hediyesi Aldı (+1 Damga)" in acts and "Uygulama İndirme Hediyesi Aldı (+1 Damga)" in acts
+    assert "Hoş Geldin Hediyesi Aldı (+1 Mühür)" in acts and "Uygulama İndirme Hediyesi Aldı (+1 Mühür)" in acts
     summary = {r[0].value: r[1].value for r in wb["Özet"].iter_rows(min_row=6, max_row=16)}
     assert summary["Hoş geldin hediyesi"] == 1 and summary["Uygulama indirme hediyesi"] == 1
 

@@ -24,14 +24,14 @@ MONTH_RE = re.compile(r"^(\d{4})-(0[1-9]|1[0-2])$")
 BONUS_MATCH_SECONDS = 5
 
 ACTIONS = {
-    "qr": "+1 Damga Aldı (QR)",
-    "welcome": "Hoş Geldin Hediyesi Aldı (+1 Damga)",
-    "bonus_pwa": "Uygulama İndirme Hediyesi Aldı (+1 Damga)",
-    "bonus_notif": "Bildirim Hediyesi Aldı (+1 Damga)",
-    "staff": "+1 Damga Aldı (Kasa)",
-    "admin": "+1 Damga Eklendi (Müdür)",
-    "campaign": "Kampanya Ödülü Aldı (+1 Damga)",
-    None: "+1 Damga Aldı",
+    "qr": "+1 Mühür Aldı (QR)",
+    "welcome": "Hoş Geldin Hediyesi Aldı (+1 Mühür)",
+    "bonus_pwa": "Uygulama İndirme Hediyesi Aldı (+1 Mühür)",
+    "bonus_notif": "Bildirim Hediyesi Aldı (+1 Mühür)",
+    "staff": "+1 Mühür Aldı (Kasa)",
+    "admin": "+1 Mühür Eklendi (Müdür)",
+    "campaign": "Kampanya Ödülü Aldı (+1 Mühür)",
+    None: "+1 Mühür Aldı",
 }
 # Damgayı bir panel kullanıcısının verdiği kaynaklar (rapor: "İşlemi Yapan" = o kullanıcı; kampanyada onaylayan)
 PANEL_SOURCES = ("staff", "admin", "campaign")
@@ -171,7 +171,7 @@ def collect_report(conn: sqlite3.Connection, period: Period) -> dict[str, Any]:
     ):
         name, code, phone = who(s["customer_id"])
         reason = (s["voided_reason"] or "").strip()
-        tx.append({"ts": s["voided_at"], "name": name, "code": code, "phone": phone, "action": "Damga İptal Edildi" + (f" ({reason})" if reason else ""), "actor": "—", "kind": "void"})
+        tx.append({"ts": s["voided_at"], "name": name, "code": code, "phone": phone, "action": "Mühür İptal Edildi" + (f" ({reason})" if reason else ""), "actor": "—", "kind": "void"})
     for r in conn.execute(
         f"SELECT customer_id, redeemed_at, redeemed_by FROM rewards WHERE redeemed_at IS NOT NULL AND voided_at IS NULL AND {_in('redeemed_at')} ORDER BY redeemed_at",
         rng,
@@ -261,17 +261,17 @@ def collect_report(conn: sqlite3.Connection, period: Period) -> dict[str, Any]:
 
 SUMMARY_ROWS = [
     ("Gelen toplam müşteri", "visitors"), ("Yeni kayıt olan müşteri", "new_customers"),
-    ("Basılan toplam damga", "stamps"), ("Verilen (kullanılan) hediye kahve", "gifts_used"),
+    ("Basılan toplam mühür", "stamps"), ("Verilen (kullanılan) hediye kahve", "gifts_used"),
     ("Kazanılan hediye hakkı", "gifts_earned"), ("Aktif kampanya sayısı", "active_campaigns"),
     ("Dönemde yayınlanan kampanya", "campaigns_published"), ("Gönderilen bildirim", "notifications"),
     ("Hoş geldin hediyesi", "welcome_gifts"), ("Uygulama indirme hediyesi", "pwa_gifts"), ("Bildirim hediyesi", "notif_gifts"),
-    ("Kampanya ödülü (damga)", "campaign_gifts"),
+    ("Kampanya ödülü (mühür)", "campaign_gifts"),
 ]
 TX_HEAD = ["Tarih-Saat", "Müşteri Adı", "Müşteri Kodu", "Telefon", "Yapılan İşlem", "İşlemi Yapan"]
 CAMP_HEAD = ["Yayın Tarihi", "Başlık", "Rozet", "Durum", "Açıklama"]
 DISC_HEAD = ["Güncelleme", "Ürün", "Kategori", "Normal Fiyat", "İndirimli Fiyat", "Etiket", "Yeni Ürün", "Durum"]
 NOTIF_HEAD = ["Gönderim", "Başlık", "Tür", "Hedef Kitle", "Teslim", "Hatalı"]
-STAFF_HEAD = ["Kullanıcı Adı", "Bastığı Damga", "Verdiği Hediye", "Açtığı Kayıt"]
+STAFF_HEAD = ["Kullanıcı Adı", "Bastığı Mühür", "Verdiği Hediye", "Açtığı Kayıt"]
 
 
 def _tx_rows(data: dict[str, Any]) -> list[list[str]]:

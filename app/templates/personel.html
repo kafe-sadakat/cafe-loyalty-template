@@ -29,16 +29,16 @@
           <div class="flex items-center gap-space-lg px-space-md py-space-sm rounded-lg bg-surface-container-low" style="border:1px solid var(--bb-border)">
             <div class="flex flex-col">
               <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Bugün Basılan</span>
-              <span class="font-bold text-on-surface" style="font-size:20px"><span id="counter-stamps">0</span> <span class="text-sm font-semibold text-secondary">damga</span></span>
+              <span class="font-bold text-on-surface" style="font-size:20px"><span id="counter-stamps">0</span> <span class="text-sm font-semibold text-secondary">mühür</span></span>
             </div>
             <div class="flex flex-col">
               <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Verilen Hediye</span>
               <span class="font-bold text-on-surface" style="font-size:20px"><span id="counter-gifts">0</span> <span class="text-sm font-semibold text-secondary">kahve</span></span>
             </div>
           </div>
-          <button type="button" onclick="openQrModal()" class="bb-btn-primary" title="Müşterinin okutacağı canlı Damga QR'ı (her okutmada yenilenir)">
+          <button type="button" onclick="openQrModal()" class="bb-btn-primary" title="Müşterinin okutacağı canlı Mühür QR'ı (her okutmada yenilenir)">
             <span class="material-symbols-outlined text-[18px]">qr_code_2</span>
-            <span>Damga QR'ı Göster</span>
+            <span>Mühür QR'ı Göster</span>
           </button>
           <button type="button" onclick="endShift()" class="bb-btn">
             <span class="material-symbols-outlined text-[18px]">lock_reset</span>
@@ -47,7 +47,7 @@
         </div>
       </div>
 
-      <!-- TEK AKILLI ARAMA: telefon (5XX…) veya kullanıcı adı → müşteri kartı (damga / hediye aynı kartta) -->
+      <!-- TEK AKILLI ARAMA: telefon (5XX…) veya kullanıcı adı → müşteri kartı (mühür / hediye aynı kartta) -->
       <div class="bb-card bg-surface-container-lowest p-space-lg rounded-xl flex flex-col gap-space-md" id="card-staff-search">
         <label class="bb-label" for="cust-search" style="font-size:13px">🔍 Telefon Numarası (5XX…) veya Kullanıcı Adı ile Müşteri Ara</label>
         <div class="flex items-stretch gap-space-sm">
@@ -110,7 +110,7 @@
     <span class="font-label-sm text-label-sm text-outline">© {{ business_name }}</span>
   </footer>
 
-  <!-- Kasa QR (ADR-28, ADR-29): sabit Kasa QR / NFC (her okutuş tek kullanımlık açılış) + isteğe bağlı canlı Damga QR'ı + Menü QR'ı.
+  <!-- Kasa QR (ADR-28, ADR-29): sabit Kasa QR / NFC (her okutuş tek kullanımlık açılış) + isteğe bağlı canlı Mühür QR'ı + Menü QR'ı.
        Yerleşim düz CSS ile (derlenmemiş Tailwind sınıflarına bağlı değil). -->
   <style>
     .qr-live-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
@@ -130,29 +130,29 @@
       <div class="flex items-center justify-between gap-space-sm">
         <h3 class="font-headline-md text-headline-md text-on-surface">Kasa QR Kodları</h3>
         <div class="flex items-center gap-space-sm">
-          <button type="button" onclick="toggleQrFullscreen()" class="bb-btn" title="Müşteriye dönük ekranda yalnızca Damga QR'ını büyük göster">⛶ Tam Ekran</button>
+          <button type="button" onclick="toggleQrFullscreen()" class="bb-btn" title="Müşteriye dönük ekranda yalnızca Mühür QR'ını büyük göster">⛶ Tam Ekran</button>
           <button type="button" onclick="closeQrModal()" class="bb-icon-btn" title="Kapat"><span class="material-symbols-outlined text-[18px]">close</span></button>
         </div>
       </div>
       <div class="qr-live-grid">
         <div class="p-space-md bg-surface-container-low rounded-xl flex flex-col items-center gap-2 text-center" style="border:2px solid var(--bb-border)">
-          <span class="bb-chip bb-chip-ok">{% if static_qr_stamps %}CANLI DAMGA QR • İSTEĞE BAĞLI{% else %}CANLI DAMGA QR{% endif %}</span>
-          <img id="qr-modal-stamp" alt="Damga QR kodu" class="stamp-qr-img object-contain bg-surface-bright rounded-lg" src="" />
+          <span class="bb-chip bb-chip-ok">{% if static_qr_stamps %}CANLI MÜHÜR QR • İSTEĞE BAĞLI{% else %}CANLI MÜHÜR QR{% endif %}</span>
+          <img id="qr-modal-stamp" alt="Mühür QR kodu" class="stamp-qr-img object-contain bg-surface-bright rounded-lg" src="" />
           <p id="stamp-qr-state" class="font-body-md text-body-md text-on-surface font-semibold" aria-live="polite">Kod hazırlanıyor…</p>
-          <p class="font-label-sm text-label-sm text-on-surface-variant">{% if static_qr_stamps %}Kasadaki basılı QR / NFC'ye ek olarak müşteri bu canlı kodu da okutabilir{% else %}Basılı QR yalnızca kayıt içindir; müşteri damga için bu canlı kodu, Kasa QR Ekranını ya da NFC 424 DNA etiketini kullanır{% endif %}: +1 damga eklenir ve kod hemen yenilenir. Yenilenme: <strong id="stamp-qr-countdown">—</strong> sn</p>
+          <p class="font-label-sm text-label-sm text-on-surface-variant">{% if static_qr_stamps %}Kasadaki basılı QR / NFC'ye ek olarak müşteri bu canlı kodu da okutabilir{% else %}Basılı QR yalnızca kayıt içindir; müşteri mühür için bu canlı kodu, Kasa QR Ekranını ya da NFC 424 DNA etiketini kullanır{% endif %}: +1 mühür eklenir ve kod hemen yenilenir. Yenilenme: <strong id="stamp-qr-countdown">—</strong> sn</p>
         </div>
         <div class="qr-live-side">
           <div class="p-space-md bg-surface-container-low rounded-xl flex flex-col items-center gap-2 text-center" style="border:1px solid var(--bb-border)">
-            <img id="qr-modal-register" alt="Damga QR kodu (kasa damga noktası)" class="qr-small-img object-contain bg-surface-bright rounded-lg" src="" />
-            <span class="font-label-sm text-label-sm text-secondary uppercase font-semibold">Damga QR (sabit)</span>
-            {% if static_qr_stamps %}<span class="font-label-sm text-label-sm text-on-surface-variant">Okutan müşteri damga alır (yeni müşteriyse kayıt + kayıt hediyesi + damga). Kasadaki basılı QR ve NFC etiketi bu adresi açar.</span>
-            {% else %}<span class="font-label-sm text-label-sm text-on-surface-variant">Şu an damga vermiyor: yalnızca kayıt + uygulama (Müdür → QR Kodlar). Damga: canlı kod, Kasa QR Ekranı ya da NFC 424 DNA etiketi.</span>{% endif %}
-            <a id="qr-modal-register-dl" href="#" download="damga-qr.png" class="font-label-md text-label-md text-secondary underline">PNG İndir</a>
+            <img id="qr-modal-register" alt="Mühür QR kodu (kasa mühür noktası)" class="qr-small-img object-contain bg-surface-bright rounded-lg" src="" />
+            <span class="font-label-sm text-label-sm text-secondary uppercase font-semibold">Mühür QR (sabit)</span>
+            {% if static_qr_stamps %}<span class="font-label-sm text-label-sm text-on-surface-variant">Okutan müşteri mühür alır (yeni müşteriyse kayıt + kayıt hediyesi + mühür). Kasadaki basılı QR ve NFC etiketi bu adresi açar.</span>
+            {% else %}<span class="font-label-sm text-label-sm text-on-surface-variant">Şu an mühür vermiyor: yalnızca kayıt + uygulama (Müdür → QR Kodlar). Mühür: canlı kod, Kasa QR Ekranı ya da NFC 424 DNA etiketi.</span>{% endif %}
+            <a id="qr-modal-register-dl" href="#" download="muhur-qr.png" class="font-label-md text-label-md text-secondary underline">PNG İndir</a>
           </div>
           <div class="p-space-md bg-surface-container-low rounded-xl flex flex-col items-center gap-2 text-center" style="border:1px solid var(--bb-border)">
-            <img id="qr-modal-kayit" alt="Kayıt ve uygulama QR kodu (damga vermez)" class="qr-small-img object-contain bg-surface-bright rounded-lg" src="" />
+            <img id="qr-modal-kayit" alt="Kayıt ve uygulama QR kodu (mühür vermez)" class="qr-small-img object-contain bg-surface-bright rounded-lg" src="" />
             <span class="font-label-sm text-label-sm text-secondary uppercase font-semibold">Kayıt / Uygulama QR</span>
-            <span class="font-label-sm text-label-sm text-on-surface-variant">Sistemi açar, damga vermez. Yeni müşteri kayıt olunca +1 hediye damga alır.</span>
+            <span class="font-label-sm text-label-sm text-on-surface-variant">Sistemi açar, mühür vermez. Yeni müşteri kayıt olunca +1 hediye mühür alır.</span>
             <a id="qr-modal-kayit-dl" href="#" download="kayit-uygulama-qr.png" class="font-label-md text-label-md text-secondary underline">PNG İndir</a>
           </div>
           <div class="p-space-md bg-surface-container-low rounded-xl flex flex-col items-center gap-2 text-center" style="border:1px solid var(--bb-border)">
@@ -193,7 +193,7 @@
 
     document.getElementById("terminal-date").innerText = new Date().toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul", weekday: "long", day: "2-digit", month: "long" });
 
-    // ---------- Müşteri kartı: dinamik damga kutuları (hedef ayardan gelir) + tek akış ----------
+    // ---------- Müşteri kartı: dinamik mühür kutuları (hedef ayardan gelir) + tek akış ----------
     function slotsHtml(current, target) {
       let out = "";
       for (let i = 1; i <= target; i++) {
@@ -215,7 +215,7 @@
         : "";
       const stampBtn = limitHit
         ? '<button type="button" class="bb-btn" style="min-height:3rem;font-size:15px" disabled>Günlük limit (' + c.daily_limit + ") doldu</button>"
-        : '<button type="button" class="' + (gift ? "bb-btn" : "bb-btn-primary") + '" style="min-height:3.25rem;font-size:16px" data-act="stamp" data-id="' + c.id + '">+1 DAMGA BAS</button>';
+        : '<button type="button" class="' + (gift ? "bb-btn" : "bb-btn-primary") + '" style="min-height:3.25rem;font-size:16px" data-act="stamp" data-id="' + c.id + '">+1 MÜHÜR BAS</button>';
       // Yeni cihaz SMS doğrulaması (docs/OTP.md): müşteri kasadayken kilit / günlük SMS sınırı sıfırlanır
       const otpBtn = c.otp_enabled
         ? '<button type="button" class="bb-btn" style="min-height:3rem;font-size:14px" data-act="otp-reset" data-id="' + c.id + '" title="Müşteri yanınızdayken: hatalı kod kilidini ve bugünkü SMS sınırını sıfırlar">🔓 Doğrulama kilidini sıfırla</button>'
@@ -230,7 +230,7 @@
           '<div><div class="font-bold text-on-surface" style="font-size:24px;line-height:30px">' + esc(c.display_name) + "</div>" +
           '<div class="font-mono text-sm text-on-surface-variant">' + esc(c.masked_phone || c.masked_email || "") + "</div>" +
           '<div class="text-xs text-outline">Kayıt: ' + esc(c.created_at ? c.created_at.substring(0, 10) : "—") + " • Son ziyaret: " + esc(c.last_visit ? c.last_visit.substring(0, 10) : "ilk ziyaret") + "</div></div>" +
-          '<div class="text-right"><div class="font-bold text-on-surface" style="font-size:26px;line-height:30px">' + cur + " / " + target + ' Damga</div>' +
+          '<div class="text-right"><div class="font-bold text-on-surface" style="font-size:26px;line-height:30px">' + cur + " / " + target + ' Mühür</div>' +
           '<div class="text-xs text-on-surface-variant">Bugün ' + c.today_stamps + " / " + c.daily_limit + "</div></div>" +
         "</div>" +
         '<div class="flex flex-wrap gap-2">' + slotsHtml(cur, target) + "</div>" +
@@ -279,14 +279,14 @@
     }
 
     let actionBusy = false;
-    // Ödüllü kampanya doğrulaması (ör. Google yorumu): kasiyer müşterinin telefonunda görür → onay = kampanya damgası
+    // Ödüllü kampanya doğrulaması (ör. Google yorumu): kasiyer müşterinin telefonunda görür → onay = kampanya mührü
     async function campaignAction(act, id, campId) {
       const c = lastResults.find((x) => x.id === id);
       const camp = c && (c.campaigns || []).find((x) => x.campaign_id === campId);
       if (!c || !camp) return;
       let reason = "";
       if (act === "camp-ok") {
-        const ok = await confirmBox(c.display_name + " — “" + camp.title + "” görevini müşterinin telefonunda gördünüz mü? Onaylarsanız +" + camp.reward_stamps + " damga eklenir.", "Gördüm, Onayla");
+        const ok = await confirmBox(c.display_name + " — “" + camp.title + "” görevini müşterinin telefonunda gördünüz mü? Onaylarsanız +" + camp.reward_stamps + " mühür eklenir.", "Gördüm, Onayla");
         if (!ok) return;
       } else {
         reason = await promptBox("Ret nedeni (müşteri uygulamada görür):", "Yorum bulunamadı");
@@ -331,10 +331,10 @@
         const res = await api(endpoint, { method: "POST", body: { customer_id: id } });
         if (res.customer) updateCustomer(res.customer);
         if (res.status === "success") {
-          showToast(act === "gift" ? "Hediye Verildi! 🎁" : (act === "otp-reset" ? "Doğrulama Kilidi Sıfırlandı 🔓" : (act === "pin-reset" ? "PIN Sıfırlandı 🔑" : "Damga Eklendi!")), res.message || "İşlem tamamlandı.", "success");
+          showToast(act === "gift" ? "Hediye Verildi! 🎁" : (act === "otp-reset" ? "Doğrulama Kilidi Sıfırlandı 🔓" : (act === "pin-reset" ? "PIN Sıfırlandı 🔑" : "Mühür Eklendi!")), res.message || "İşlem tamamlandı.", "success");
           loadRecentLogs();
         } else if (res.status === "limit_reached") {
-          showToast("Günlük Limit", res.message || "Günlük damga sınırına ulaşıldı.", "error");
+          showToast("Günlük Limit", res.message || "Günlük mühür sınırına ulaşıldı.", "error");
         } else {
           showToast("İşlem Başarısız", res.message || "İşlem tamamlanamadı.", "error");
         }
@@ -392,7 +392,7 @@
         return;
       }
       const chips = {
-        stamp_added: '<span class="bb-chip bb-chip-ok">+1 Damga</span>',
+        stamp_added: '<span class="bb-chip bb-chip-ok">+1 Mühür</span>',
         reward_redeemed: '<span class="bb-chip bb-chip-warn">🎁 Hediye Kahve</span>',
         customer_registered: '<span class="bb-chip">Yeni Müşteri</span>',
         customer_lookup: '<span class="bb-chip">Sorgulama</span>',
@@ -428,11 +428,11 @@
       window.logout();
     }
 
-    // ---------- Kasa QR (ADR-28): canlı, TEK KULLANIMLIK Damga QR'ı ----------
-    // Müşteri okutunca damga eklenir ve kod biter; ekran hemen yenisini gösterir. Okutulmasa da kısa aralıkla yenilenir;
-    // bağlantıyı kopyalayıp tekrar açan damga alamaz. Kayıt olan müşteriye ayrılan kodların sonucu da burada görünür.
+    // ---------- Kasa QR (ADR-28): canlı, TEK KULLANIMLIK Mühür QR'ı ----------
+    // Müşteri okutunca mühür eklenir ve kod biter; ekran hemen yenisini gösterir. Okutulmasa da kısa aralıkla yenilenir;
+    // bağlantıyı kopyalayıp tekrar açan mühür alamaz. Kayıt olan müşteriye ayrılan kodların sonucu da burada görünür.
     const STAMP_POLL_MS = 2000;
-    const STAMP_IDLE_TEXT = "Müşteri okutunca +1 damga eklenir; kod hemen yenilenir.";
+    const STAMP_IDLE_TEXT = "Müşteri okutunca +1 mühür eklenir; kod hemen yenilenir.";
     let stampCode = null, heldCodes = [], stampPollTimer = null, stampTickTimer = null, stampRotateAt = 0, stampBusy = false, stampMsgTimer = null;
 
     function setStampState(text, kind, holdMs) {
@@ -467,10 +467,10 @@
 
     function announceStampUse(c) {
       const who = c.customer || "Müşteri";
-      if (c.result === "limit") setStampState(who + ": bugünkü damga limiti dolu, damga eklenmedi.", "warn", 6000);
-      else if (c.result === "welcome_locked") setStampState(who + ": hesap yeniden açıldı, kayıt damgası verilmedi.", "warn", 6000);
-      else if (c.result === "cooldown") setStampState(who + ": bu ziyarette zaten damga aldı, ikinci damga verilmedi.", "warn", 6000);
-      else setStampState("✓ " + who + " için +1 damga eklendi.", "ok", 6000);
+      if (c.result === "limit") setStampState(who + ": bugünkü mühür limiti dolu, mühür eklenmedi.", "warn", 6000);
+      else if (c.result === "welcome_locked") setStampState(who + ": hesap yeniden açıldı, kayıt mührü verilmedi.", "warn", 6000);
+      else if (c.result === "cooldown") setStampState(who + ": bu ziyarette zaten mühür aldı, ikinci mühür verilmedi.", "warn", 6000);
+      else setStampState("✓ " + who + " için +1 mühür eklendi.", "ok", 6000);
       loadRecentLogs();
     }
 
@@ -502,8 +502,8 @@
 
     function openQrModal() {
       document.getElementById("modal-qr").classList.remove("hidden");
-      const reg = APP_BASE + "api/staff/qr-image?kind=damga";      // ADR-35: kasadaki Damga QR'ı (/m/qr)
-      const kyt = APP_BASE + "api/staff/qr-image?kind=kayit";      // ADR-35: Kayıt / Uygulama QR'ı (/m/kayit, damga vermez)
+      const reg = APP_BASE + "api/staff/qr-image?kind=damga";      // ADR-35: kasadaki Mühür QR'ı (/m/qr)
+      const kyt = APP_BASE + "api/staff/qr-image?kind=kayit";      // ADR-35: Kayıt / Uygulama QR'ı (/m/kayit, mühür vermez)
       const ins = APP_BASE + "api/staff/qr-image?kind=install";
       document.getElementById("qr-modal-register").src = reg;
       document.getElementById("qr-modal-register-dl").href = reg;
@@ -528,7 +528,7 @@
       document.getElementById("qr-modal-card").classList.remove("is-full");
       try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen(); } catch (e) {}
     }
-    // Müşteriye dönük tablet/ekran: yalnızca Damga QR'ı büyük gösterilir (Fullscreen API yoksa CSS ile tüm ekran)
+    // Müşteriye dönük tablet/ekran: yalnızca Mühür QR'ı büyük gösterilir (Fullscreen API yoksa CSS ile tüm ekran)
     function toggleQrFullscreen() {
       const card = document.getElementById("qr-modal-card");
       try {

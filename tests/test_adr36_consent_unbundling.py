@@ -85,7 +85,7 @@ def test_page_has_no_bundled_consent_wording_and_gift_is_unconditional(client):
     page = client.get("/k/kart/").text
     assert "kabul etmiş olursun" not in page and "kampanya bildirimi almayı kabul edersin" not in page
     assert "kampanya bildirimi onayına bağlı değildir" in page
-    assert "Yalnızca kampanya ve fırsat bildirimleri (isteğe bağlı)" in page and "Kampanya ve damga bildirimleri" not in page
+    assert "Yalnızca kampanya ve fırsat bildirimleri (isteğe bağlı)" in page and "Kampanya ve mühür bildirimleri" not in page
     # kayıt kutusu hâlâ ayrı, işaretsiz ve isteğe bağlı
     assert 'id="consent-marketing" type="checkbox" class="consent-checkbox" onchange' in page
 
@@ -322,10 +322,10 @@ def test_terms_modal_renders_configured_values_and_invents_nothing(client):
         set_setting(conn, "min_interval_minutes", "45")
     page = client.get("/k/kart/").text
     terms = _js_const(page, "TERMS_TEXT")
-    for needle in ("8 damgaya ulaştığında", '"Ücretsiz Latte" ödülü', "en fazla 3 damga", "45 dakika",
-                   "+1 hediye damga", "kampanya (ticari ileti) bildirimlerini onaylamana bağlı değildir",
+    for needle in ("8 mühre ulaştığında", '"Ücretsiz Latte" ödülü', "en fazla 3 mühür", "45 dakika",
+                   "+1 hediye mühür", "kampanya (ticari ileti) bildirimlerini onaylamana bağlı değildir",
                    "personele bildirerek", "nakde çevrilemez, başkasına devredilemez",
-                   "Hesabını silersen damgaların ve kullanılmamış ödüllerin iptal edilir",
+                   "Hesabını silersen mühürlerin ve kullanılmamış ödüllerin iptal edilir",
                    "24 ay boyunca hiç işlem yapılmayan hesaplar",
                    "değiştirebilir veya programı sona erdirebilir. Değişiklikler uygulamada duyurulur",
                    "uygulamada gösterilir ve güncellenebilir"):
@@ -337,7 +337,7 @@ def test_terms_modal_renders_configured_values_and_invents_nothing(client):
         set_setting(conn, "min_interval_minutes", "0")
         set_setting(conn, "stamp_target", "10")
     terms2 = _js_const(client.get("/k/kart/").text, "TERMS_TEXT")
-    assert "dakika" not in terms2 and "10 damgaya ulaştığında" in terms2
+    assert "dakika" not in terms2 and "10 mühre ulaştığında" in terms2
 
 
 def test_terms_linked_from_register_screen_and_profile_without_extra_checkbox(client):
